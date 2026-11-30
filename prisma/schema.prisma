@@ -70,3 +70,35 @@ model TeamMember {
   @@index([userId])
   @@map("team_members")
 }
+
+
+// Paste into prisma/schema.prisma, then run:
+//   npx prisma migrate dev --name add_tournament
+
+enum TournamentFormat {
+  KNOCKOUT
+  ROUND_ROBIN
+  LEAGUE
+  GROUP_KNOCKOUT
+}
+
+model Tournament {
+  id                   String           @id @default(cuid())
+  name                 String
+  description          String?
+  location             String           // city / area, e.g. "Dhaka"
+  venue                String?          // turf name or address
+  format               TournamentFormat
+  startDate            DateTime
+  endDate              DateTime?
+  registrationOpensAt  DateTime
+  registrationDeadline DateTime
+  entryFee             Int              @default(0)
+  maxTeams             Int
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@index([startDate])
+  @@index([location])
+  @@index([format])
+}
