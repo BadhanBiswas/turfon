@@ -14,8 +14,10 @@ model User {
   image       String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
-  roles       UserRole[]
-  teamMembers TeamMember[]
+  roles             UserRole[]
+  teamMembers       TeamMember[]
+  hostedGames       Game[]
+  gameParticipations GameParticipant[]
 
   @@map("users")
 }
@@ -69,4 +71,37 @@ model TeamMember {
   @@id([teamId, userId])
   @@index([userId])
   @@map("team_members")
+}
+model Game {
+  id              String           @id @default(cuid())
+  hostId          String
+  location        String
+  startsAt        DateTime
+  endsAt          DateTime
+  skillLevel      String
+  maxPlayers      Int
+  positionsNeeded String
+  
+  totalPrice      Int      @default(0)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  host            User             @relation(fields: [hostId], references: [id])
+  participants    GameParticipant[]
+
+  @@index([hostId])
+  @@map("games")
+}
+
+model GameParticipant {
+  gameId   String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  game     Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, userId])
+  @@index([userId])
+  @@map("game_participants")
 }

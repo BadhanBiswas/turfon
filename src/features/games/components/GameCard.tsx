@@ -1,5 +1,5 @@
-
 type GameCardProps = {
+  id: string;
   hostName: string;
   hostImage?: string;
   joinedPlayers: number;
@@ -9,9 +9,11 @@ type GameCardProps = {
   dateTime: string;
   level: string;
   price: number;
+  onJoin: (gameId: string) => void;
 };
 
 export default function GameCard({
+  id,
   hostName,
   hostImage,
   joinedPlayers,
@@ -21,6 +23,7 @@ export default function GameCard({
   dateTime,
   level,
   price,
+  onJoin,
 }: GameCardProps) {
 
  const progress = maxPlayers > 0
@@ -87,9 +90,19 @@ export default function GameCard({
           BDT {price}/- per Person
         </p>
 
-        <button className="h-[41px] w-[188px] rounded-full bg-[#202020] text-[17px] font-semibold text-[#55DC2E] transition hover:bg-black">
-          JOIN
-        </button>
+     
+<button
+  onClick={() => onJoin(id)}
+  disabled={joinedPlayers >= maxPlayers}
+  className={`h-[41px] w-[188px] rounded-full text-[17px] font-semibold transition ${
+    joinedPlayers >= maxPlayers
+      ? "cursor-not-allowed bg-gray-300 text-gray-600"
+      : "bg-[#202020] text-[#55DC2E] hover:bg-black"
+  }`}
+>
+  {joinedPlayers >= maxPlayers ? "FULL" : "JOIN"}
+</button>
+
 
       </div>
     </div>
