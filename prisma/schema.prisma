@@ -8,15 +8,15 @@ datasource db {
 }
 
 model User {
-  id          String       @id @default(cuid())
-  email       String       @unique
-  name        String?
-  image       String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  roles             UserRole[]
-  teamMembers       TeamMember[]
-  hostedGames       Game[]
+  id                 String            @id @default(cuid())
+  email              String            @unique
+  name               String?
+  image              String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  roles              UserRole[]
+  teamMembers        TeamMember[]
+  hostedGames        Game[]
   gameParticipations GameParticipant[]
 
   @@map("users")
@@ -45,12 +45,12 @@ model UserRole {
 }
 
 model Team {
-  id          String       @id @default(cuid())
-  name        String
-  slug        String       @unique
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  members     TeamMember[]
+  id        String       @id @default(cuid())
+  name      String
+  slug      String       @unique
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  members   TeamMember[]
 
   @@map("teams")
 }
@@ -72,8 +72,9 @@ model TeamMember {
   @@index([userId])
   @@map("team_members")
 }
+
 model Game {
-  id              String           @id @default(cuid())
+  id              String   @id @default(cuid())
   hostId          String
   location        String
   startsAt        DateTime
@@ -81,13 +82,12 @@ model Game {
   skillLevel      String
   maxPlayers      Int
   positionsNeeded String
-  
   totalPrice      Int      @default(0)
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  host            User             @relation(fields: [hostId], references: [id])
-  participants    GameParticipant[]
+  host         User              @relation(fields: [hostId], references: [id])
+  participants GameParticipant[]
 
   @@index([hostId])
   @@map("games")
@@ -98,10 +98,72 @@ model GameParticipant {
   userId   String
   joinedAt DateTime @default(now())
 
-  game     Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([gameId, userId])
   @@index([userId])
   @@map("game_participants")
+}
+
+enum TournamentFormat {
+  KNOCKOUT
+  ROUND_ROBIN
+  LEAGUE
+  GROUP_KNOCKOUT
+}
+
+model Tournament {
+  id                   String           @id @default(cuid())
+  name                 String
+  description          String?
+  location             String
+  venue                String?
+  format               TournamentFormat
+  startDate            DateTime
+  endDate              DateTime?
+  registrationOpensAt  DateTime
+  registrationDeadline DateTime
+  entryFee             Int              @default(0)
+  maxTeams             Int
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@index([startDate])
+  @@index([location])
+  @@index([format])
+}
+
+model Turf {
+  id             String    @id @default(uuid())
+  name           String
+  location       String
+  sport          String
+  surface        String?
+  pricePerHour   Float
+  fieldSize      String?
+  rating         Float     @default(4.8)
+  reviewCount    Int       @default(120)
+  hasFloodlights Boolean   @default(false)
+  hasLocker      Boolean   @default(false)
+  hasParking     Boolean   @default(false)
+  imageUrl       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  bookings       Booking[]
+}
+
+model Booking {
+  id           String   @id @default(uuid())
+  turfId       String
+  turf         Turf     @relation(fields: [turfId], references: [id])
+  bookerName   String
+  contactPhone String
+  date         String
+  startTime    String
+  endTime      String
+  matchType    String
+  totalPayable Float
+  status       String   @default("CONFIRMED")
+  createdAt    DateTime @default(now())
 }
