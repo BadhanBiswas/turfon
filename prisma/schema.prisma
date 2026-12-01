@@ -8,14 +8,16 @@ datasource db {
 }
 
 model User {
-  id          String       @id @default(cuid())
-  email       String       @unique
-  name        String?
-  image       String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  roles       UserRole[]
-  teamMembers TeamMember[]
+  id                 String            @id @default(cuid())
+  email              String            @unique
+  name               String?
+  image              String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  roles              UserRole[]
+  teamMembers        TeamMember[]
+  hostedGames        Game[]
+  gameParticipations GameParticipant[]
 
   @@map("users")
 }
@@ -43,12 +45,12 @@ model UserRole {
 }
 
 model Team {
-  id          String       @id @default(cuid())
-  name        String
-  slug        String       @unique
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  members     TeamMember[]
+  id        String       @id @default(cuid())
+  name      String
+  slug      String       @unique
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  members   TeamMember[]
 
   @@map("teams")
 }
@@ -71,9 +73,38 @@ model TeamMember {
   @@map("team_members")
 }
 
+model Game {
+  id              String   @id @default(cuid())
+  hostId          String
+  location        String
+  startsAt        DateTime
+  endsAt          DateTime
+  skillLevel      String
+  maxPlayers      Int
+  positionsNeeded String
+  totalPrice      Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-// Paste into prisma/schema.prisma, then run:
-//   npx prisma migrate dev --name add_tournament
+  host         User              @relation(fields: [hostId], references: [id])
+  participants GameParticipant[]
+
+  @@index([hostId])
+  @@map("games")
+}
+
+model GameParticipant {
+  gameId   String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, userId])
+  @@index([userId])
+  @@map("game_participants")
+}
 
 enum TournamentFormat {
   KNOCKOUT
@@ -86,8 +117,8 @@ model Tournament {
   id                   String           @id @default(cuid())
   name                 String
   description          String?
-  location             String           // city / area, e.g. "Dhaka"
-  venue                String?          // turf name or address
+  location             String
+  venue                String?
   format               TournamentFormat
   startDate            DateTime
   endDate              DateTime?
@@ -107,10 +138,10 @@ model Turf {
   id             String    @id @default(uuid())
   name           String
   location       String
-  sport          String    // e.g. "Football", "Box Cricket", "Tennis"
-  surface        String?   // e.g. "FIFA Pro Synthetic", "Natural Grass"
+  sport          String
+  surface        String?
   pricePerHour   Float
-  fieldSize      String?   // e.g. "5v5", "7v7"
+  fieldSize      String?
   rating         Float     @default(4.8)
   reviewCount    Int       @default(120)
   hasFloodlights Boolean   @default(false)
