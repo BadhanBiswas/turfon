@@ -102,3 +102,37 @@ model Tournament {
   @@index([location])
   @@index([format])
 }
+
+model Turf {
+  id             String    @id @default(uuid())
+  name           String
+  location       String
+  sport          String    // e.g. "Football", "Box Cricket", "Tennis"
+  surface        String?   // e.g. "FIFA Pro Synthetic", "Natural Grass"
+  pricePerHour   Float
+  fieldSize      String?   // e.g. "5v5", "7v7"
+  rating         Float     @default(4.8)
+  reviewCount    Int       @default(120)
+  hasFloodlights Boolean   @default(false)
+  hasLocker      Boolean   @default(false)
+  hasParking     Boolean   @default(false)
+  imageUrl       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  bookings       Booking[]
+}
+
+model Booking {
+  id           String   @id @default(uuid())
+  turfId       String
+  turf         Turf     @relation(fields: [turfId], references: [id])
+  bookerName   String
+  contactPhone String
+  date         String
+  startTime    String
+  endTime      String
+  matchType    String
+  totalPayable Float
+  status       String   @default("CONFIRMED")
+  createdAt    DateTime @default(now())
+}
