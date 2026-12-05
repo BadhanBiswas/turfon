@@ -1,19 +1,12 @@
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { getRegistrationStatus } from "@/lib/data/tournaments";
 import { FORMAT_LABELS } from "@/lib/validations/tournament";
 import type { Tournament } from "@prisma/client";
+import { CalendarDays, Clock, MapPin, Trophy, Users } from "lucide-react";
 
 const STATUS_STYLES = {
-  OPEN: { label: "Registration open", variant: "default" as const },
-  UPCOMING: { label: "Opens soon", variant: "secondary" as const },
-  CLOSED: { label: "Registration closed", variant: "outline" as const },
+  OPEN: { label: "Registration open", className: "bg-white text-emerald-700" },
+  UPCOMING: { label: "Opens soon", className: "bg-amber-100 text-amber-800" },
+  CLOSED: { label: "Registration closed", className: "bg-slate-900/60 text-white" },
 };
 
 const fmt = new Intl.DateTimeFormat("en-GB", {
@@ -25,37 +18,51 @@ const fmt = new Intl.DateTimeFormat("en-GB", {
 export function TournamentCard({ tournament }: { tournament: Tournament }) {
   const status = STATUS_STYLES[getRegistrationStatus(tournament)];
 
+  const details = [
+    { icon: CalendarDays, label: "Starts", value: fmt.format(tournament.startDate) },
+    { icon: Clock, label: "Register by", value: fmt.format(tournament.registrationDeadline) },
+    { icon: Users, label: "Teams", value: `Up to ${tournament.maxTeams}` },
+    { icon: Trophy, label: "Format", value: FORMAT_LABELS[tournament.format] },
+  ];
+
   return (
-    <Card className="flex h-full flex-col">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-lg">{tournament.name}</CardTitle>
-          <Badge variant={status.variant}>{status.label}</Badge>
-        </div>
-        <CardDescription>
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
+      <div className="bg-gradient-to-br from-emerald-600 to-teal-800 p-5 text-white">
+        <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}>
+          {status.label}
+        </span>
+        <h3 className="mt-3 text-xl font-bold leading-snug">{tournament.name}</h3>
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-emerald-50">
+          <MapPin className="h-4 w-4 shrink-0" />
           {tournament.venue ? `${tournament.venue}, ` : ""}
           {tournament.location}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="mt-auto space-y-2 text-sm">
+        </p>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-4 p-5">
         {tournament.description && (
-          <p className="line-clamp-2 text-muted-foreground">
-            {tournament.description}
-          </p>
+          <p className="line-clamp-2 text-sm text-slate-600">{tournament.description}</p>
         )}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
-          <dt className="text-muted-foreground">Format</dt>
-          <dd>{FORMAT_LABELS[tournament.format]}</dd>
-          <dt className="text-muted-foreground">Starts</dt>
-          <dd>{fmt.format(tournament.startDate)}</dd>
-          <dt className="text-muted-foreground">Register by</dt>
-          <dd>{fmt.format(tournament.registrationDeadline)}</dd>
-          <dt className="text-muted-foreground">Teams</dt>
-          <dd>Up to {tournament.maxTeams}</dd>
-          <dt className="text-muted-foreground">Entry fee</dt>
-          <dd>{tournament.entryFee === 0 ? "Free" : `৳${tournament.entryFee}`}</dd>
+
+        <dl className="grid grid-cols-2 gap-3">
+          {details.map(({ icon: Icon, label, value }) => (
+            <div key={label} className="rounded-xl bg-slate-50 p-3">
+              <dt className="flex items-center gap-1.5 text-xs text-slate-500">
+                <Icon className="h-3.5 w-3.5 text-emerald-600" />
+                {label}
+              </dt>
+              <dd className="mt-1 text-sm font-semibold text-slate-900">{value}</dd>
+            </div>
+          ))}
         </dl>
-      </CardContent>
-    </Card>
+
+        <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4">
+          <span className="text-sm text-slate-500">Entry fee</span>
+          <span className="text-2xl font-bold text-emerald-700">
+            {tournament.entryFee === 0 ? "Free" : `\u09F3${tournament.entryFee.toLocaleString("en-US")}`}
+          </span>
+        </div>
+      </div>
+    </article>
   );
 }
