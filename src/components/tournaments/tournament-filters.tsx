@@ -50,7 +50,7 @@ export function TournamentFilters() {
   const hasFilters = [...params.keys()].length > 0;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Input
         className="lg:col-span-2"
         placeholder="Search tournaments..."
@@ -58,6 +58,7 @@ export function TournamentFilters() {
         onChange={(e) => setQ(e.target.value)}
       />
       <Input
+        className="lg:col-span-2"
         placeholder="Location"
         value={location}
         onChange={(e) => setLocation(e.target.value)}
@@ -67,10 +68,10 @@ export function TournamentFilters() {
         value={params.get("format") ?? "all"}
         onValueChange={(v) => setParam({ format: v === "all" ? null : v })}
       >
-        <SelectTrigger>
+        <SelectTrigger className="w-full">
           <SelectValue placeholder="Format" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent position="popper" sideOffset={4} className="z-50 bg-white">
           <SelectItem value="all">All formats</SelectItem>
           {TOURNAMENT_FORMATS.map((f) => (
             <SelectItem key={f} value={f}>
@@ -84,10 +85,10 @@ export function TournamentFilters() {
         value={params.get("status") ?? "all"}
         onValueChange={(v) => setParam({ status: v === "all" ? null : v })}
       >
-        <SelectTrigger>
+        <SelectTrigger className="w-full">
           <SelectValue placeholder="Registration" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent position="popper" sideOffset={4} className="z-50 bg-white">
           <SelectItem value="all">Any status</SelectItem>
           <SelectItem value="OPEN">Open</SelectItem>
           <SelectItem value="UPCOMING">Opens soon</SelectItem>
@@ -95,25 +96,23 @@ export function TournamentFilters() {
         </SelectContent>
       </Select>
 
-      <div className="flex gap-2">
-        <Input
-          type="date"
-          aria-label="Starts from"
-          value={params.get("from") ?? ""}
-          onChange={(e) => setParam({ from: e.target.value || null })}
-        />
-        <Input
-          type="date"
-          aria-label="Starts until"
-          value={params.get("to") ?? ""}
-          onChange={(e) => setParam({ to: e.target.value || null })}
-        />
-      </div>
+      <Input
+        type="date"
+        aria-label="Starts from"
+        value={params.get("from") ?? ""}
+        onChange={(e) => setParam({ from: e.target.value || null })}
+      />
+      <Input
+        type="date"
+        aria-label="Starts until"
+        value={params.get("to") ?? ""}
+        onChange={(e) => setParam({ to: e.target.value || null })}
+      />
 
       {hasFilters && (
         <Button
           variant="ghost"
-          className="sm:col-span-2 lg:col-span-6 lg:justify-self-start"
+          className="sm:col-span-2 lg:col-span-4 lg:justify-self-start"
           onClick={() => {
             setQ("");
             setLocation("");
