@@ -33,3 +33,13 @@ next-env.d.ts
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Nested application dependencies and build files
+**/node_modules/
+**/.next/
+**/dist/
+**/out/
+**/build/
+
+# Local project inspection files
+tree.txt
