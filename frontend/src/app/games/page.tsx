@@ -37,7 +37,7 @@ export default function GamesPage() {
   useEffect(() => {
     async function fetchGames() {
       try {
-        const response = await fetch("/api/games");
+        const response = await fetch("http://localhost:5000/games");
 
         if (!response.ok) {
           throw new Error("Failed to load games");
@@ -59,7 +59,7 @@ export default function GamesPage() {
 useEffect(() => {
   async function fetchDemoUsers() {
     try {
-      const response = await fetch("/api/demo-users");
+      const response = await fetch("http://localhost:5000/demo-users");
 
       if (!response.ok) {
         throw new Error("Failed to load demo users");
@@ -86,7 +86,7 @@ useEffect(() => {
   return;
 }
   try {
-    const response = await fetch("/api/games", {
+    const response = await fetch("http://localhost:5000/games/join", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
