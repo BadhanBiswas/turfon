@@ -1,0 +1,1533 @@
+
+= Turfon — Backend Development & Team Convention
+:toc:
+:toclevels: 3
+:sectnums:
+:icons: font
+:source-highlighter: highlight.js
+:version: 1.0
+:status: Proposed Team Standard
+:project: Turfon
+
+[.lead]
+A shared development guide for all Turfon developers. This document defines how we build, organize, test, integrate and maintain the frontend, backend and database.
+
+== 1. Purpose
+
+Turfon is a football and futsal platform that allows users to:
+
+* Discover and book football turfs.
+* Find players and join games.
+* Create and manage teams.
+* Discover and register for tournaments.
+* Manage fixtures and schedules.
+* Handle payments and bookings.
+
+This project is developed by three team members.
+
+The purpose of this convention is to ensure:
+
+* One shared backend.
+* One shared database.
+* Consistent API design.
+* Consistent code organization.
+* Independent feature development.
+* Safe Git collaboration.
+* Easier integration and maintenance.
+
+[IMPORTANT]
+====
+All developers must follow this convention when creating new backend functionality.
+
+Existing features do not need to be rewritten immediately. They should be migrated gradually without breaking existing functionality.
+====
+
+== 2. Technology Stack
+
+[cols="1,2,3",options="header"]
+|===
+|Layer |Technology |Purpose
+
+|Frontend
+|Next.js, React, TypeScript
+|User interface and client-side functionality.
+
+|Styling
+|Tailwind CSS
+|Frontend styling.
+
+|Backend
+|Node.js, Fastify, TypeScript
+|One centralized API server.
+
+|Database
+|PostgreSQL
+|Shared application database.
+
+|ORM
+|Prisma
+|Database queries and schema management.
+
+|Version Control
+|Git and GitHub
+|Collaboration, branches and pull requests.
+|===
+
+=== 2.1 Important Architecture Decision
+
+Turfon uses ONE dedicated backend server.
+
+We are using:
+
+* Node.js as the runtime.
+* Fastify as the backend framework.
+* TypeScript as the programming language.
+* Prisma as the database ORM.
+
+We are NOT creating separate backend servers for Games, Turfs, Bookings or Tournaments.
+
+Every feature will be implemented as a module inside the same Fastify application.
+
+.Example
+[source,text]
+----
+One Fastify Server
+       |
+       |-- Games Module
+       |-- Demo Users Module
+       |-- Turfs Module
+       |-- Bookings Module
+       |-- Payments Module
+       |-- Tournaments Module
+       |-- Teams Module
+       |
+       |
+   PostgreSQL
+----
+
+All modules use the same server and shared Prisma connection.
+
+== 3. Repository Structure
+
+The repository should follow this general structure:
+
+[source,text]
+----
+turfon/
+|
+|-- frontend/
+|   |
+|   |-- src/
+|       |
+|       |-- app/
+|       |-- components/
+|       |-- features/
+|       |-- lib/
+|       |-- hooks/
+|       |
+|   |-- public/
+|   |-- package.json
+|   |-- .env.local
+|
+|-- backend/
+|   |
+|   |-- src/
+|   |   |
+|   |   |-- server.ts
+|   |   |
+|   |   |-- modules/
+|   |   |   |-- games/
+|   |   |   |-- demo-users/
+|   |   |   |-- turfs/
+|   |   |   |-- bookings/
+|   |   |   |-- payments/
+|   |   |   |-- tournaments/
+|   |   |   |-- teams/
+|   |   |
+|   |   |-- plugins/
+|   |   |-- middlewares/
+|   |   |-- config/
+|   |   |-- types/
+|   |   |-- utils/
+|   |
+|   |-- package.json
+|   |-- tsconfig.json
+|
+|-- prisma/
+|   |
+|   |-- schema.prisma
+|   |-- migrations/
+|   |-- seed.ts
+|
+|-- docs/
+|   |-- BACKEND_CONVENTION.adoc
+|
+|-- .env
+|-- .env.example
+|-- .gitignore
+|-- README.md
+----
+
+[NOTE]
+====
+This is the target organization, not a statement that every folder already exists.
+
+Create feature folders when their modules are implemented. Do not create duplicate server configurations or duplicate Prisma schemas.
+====
+
+=== 3.1 Folder Responsibilities
+
+[cols="1,2",options="header"]
+|===
+|Folder |Responsibility
+
+|frontend/
+|Next.js application and user interface.
+
+|backend/
+|Dedicated Fastify backend application.
+
+|backend/src/server.ts
+|Creates and starts the Fastify server.
+
+|backend/src/modules/
+|Contains individual feature modules.
+
+|backend/src/plugins/
+|Shared Fastify plugins, including Prisma.
+
+|backend/src/middlewares/
+|Reusable request processing and authorization logic.
+
+|backend/src/config/
+|Application configuration.
+
+|backend/src/types/
+|Shared TypeScript declarations.
+
+|backend/src/utils/
+|Reusable helper functions.
+
+|prisma/
+|One shared Prisma schema, migrations and seed.
+|===
+
+== 4. Running the Applications
+
+The local development environment uses the following ports:
+
+[cols="1,1,2",options="header"]
+|===
+|Application |Port |Address
+
+|Next.js frontend
+|3000
+|http://localhost:3000
+
+|Fastify backend
+|5000
+|http://localhost:5000
+
+|PostgreSQL
+|Configured locally
+|Connection through DATABASE_URL
+|===
+
+=== 4.1 Start the Backend
+
+Open a terminal at the repository root:
+
+[source,powershell]
+----
+cd backend
+npm install
+npm run dev
+----
+
+Expected backend address:
+
+[source,text]
+----
+http://localhost:5000
+----
+
+=== 4.2 Start the Frontend
+
+Open another terminal:
+
+[source,powershell]
+----
+cd frontend
+npm install
+npm run dev
+----
+
+Expected frontend address:
+
+[source,text]
+----
+http://localhost:3000
+----
+
+Both applications must run when testing the complete application locally.
+
+=== 4.3 Backend Scripts
+
+The current backend scripts are:
+
+[source,json]
+----
+{
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit"
+  }
+}
+----
+
+Use:
+
+* `npm run dev` for development.
+* `npm run typecheck` to check TypeScript errors.
+* `npm run build` to compile the backend.
+* `npm start` to run the compiled backend.
+
+== 5. Feature Module Convention
+
+Every backend feature must follow the same basic structure.
+
+.Example: Games Module
+[source,text]
+----
+backend/src/modules/games/
+|
+|-- games.routes.ts
+|-- games.controller.ts
+|-- games.service.ts
+----
+
+=== 5.1 Routes
+
+Routes define API endpoints and connect requests to controllers.
+
+Responsibilities:
+
+* Define HTTP methods.
+* Define endpoint paths.
+* Define request types.
+* Apply route-level validation.
+* Call the appropriate controller.
+
+Routes should not contain database queries or complicated business logic.
+
+=== 5.2 Controllers
+
+Controllers handle incoming requests and outgoing responses.
+
+Responsibilities:
+
+* Receive request data.
+* Call service functions.
+* Handle known application errors.
+* Return HTTP responses.
+* Log unexpected errors safely.
+
+Controllers should not contain complicated database operations.
+
+=== 5.3 Services
+
+Services contain business logic and database operations.
+
+Responsibilities:
+
+* Perform Prisma queries.
+* Validate business rules.
+* Check resource availability.
+* Handle application-specific operations.
+* Return results to controllers.
+
+Database queries should normally live in services.
+
+=== 5.4 Request Flow
+
+[source,text]
+----
+Frontend
+   |
+   | HTTP Request
+   v
+Fastify Route
+   |
+   v
+Controller
+   |
+   v
+Service
+   |
+   v
+Prisma Client
+   |
+   v
+PostgreSQL
+   |
+   v
+Service
+   |
+   v
+Controller
+   |
+   v
+HTTP Response
+   |
+   v
+Frontend
+----
+
+== 6. Code Convention
+
+=== 6.1 Naming Convention
+
+[cols="1,1,2",options="header"]
+|===
+|Item |Convention |Example
+
+|Folders
+|kebab-case
+|demo-users
+
+|Backend files
+|feature + role
+|games.service.ts
+
+|Variables
+|camelCase
+|gameId
+
+|Functions
+|camelCase
+|getAllGames()
+
+|React components
+|PascalCase
+|GameCard.tsx
+
+|Database models
+|PascalCase
+|GameParticipant
+
+|Database fields
+|camelCase
+|createdAt
+
+|API paths
+|lowercase
+|/api/v1/games
+|===
+
+=== 6.2 TypeScript Rules
+
+* Use TypeScript for backend development.
+* Define types for request bodies and important responses.
+* Avoid `any` unless there is a justified reason.
+* Use `async/await` for asynchronous operations.
+* Use meaningful variable and function names.
+* Use consistent imports and file naming.
+* Do not duplicate existing utility functions.
+
+=== 6.3 General Code Organization
+
+Keep responsibilities separate.
+
+Avoid:
+
+* Prisma queries inside frontend components.
+* Database queries directly inside route handlers.
+* Complicated business logic inside controllers.
+* Repeated database connection creation.
+* Duplicating the same business logic across modules.
+* Hardcoding API URLs throughout the frontend.
+
+== 7. API Design Convention
+
+All new APIs should follow REST-style conventions.
+
+=== 7.1 API Prefix
+
+The target API prefix is:
+
+[source,text]
+----
+/api/v1
+----
+
+Examples:
+
+[source,text]
+----
+/api/v1/games
+/api/v1/turfs
+/api/v1/bookings
+/api/v1/tournaments
+/api/v1/teams
+----
+
+[IMPORTANT]
+====
+The existing Games and Demo Users endpoints currently use `/games` and `/demo-users`.
+
+The `/api/v1` prefix is a proposed standard for the next coordinated API migration. Do not change existing route paths without updating their frontend callers and testing them together.
+====
+
+=== 7.2 HTTP Methods
+
+[cols="1,2,2",options="header"]
+|===
+|Method |Purpose |Example
+
+|GET
+|Retrieve resources
+|GET /api/v1/games
+
+|POST
+|Create resources or perform actions
+|POST /api/v1/games
+
+|PATCH
+|Partially update resources
+|PATCH /api/v1/games/:id
+
+|PUT
+|Replace a resource
+|PUT /api/v1/games/:id
+
+|DELETE
+|Delete a resource
+|DELETE /api/v1/games/:id
+|===
+
+=== 7.3 Endpoint Naming
+
+Use nouns for resources.
+
+Good:
+
+[source,text]
+----
+GET    /api/v1/games
+GET    /api/v1/games/:id
+POST   /api/v1/games
+PATCH  /api/v1/games/:id
+DELETE /api/v1/games/:id
+POST   /api/v1/games/:id/join
+----
+
+Avoid:
+
+[source,text]
+----
+/getGames
+/createGame
+/deleteGame
+----
+
+Use lowercase resource names and plural collection names.
+
+=== 7.4 Feature API Examples
+
+.Games
+[source,text]
+----
+GET    /api/v1/games
+GET    /api/v1/games/:id
+POST   /api/v1/games
+POST   /api/v1/games/:id/join
+PATCH  /api/v1/games/:id
+DELETE /api/v1/games/:id
+----
+
+.Turfs
+[source,text]
+----
+GET    /api/v1/turfs
+GET    /api/v1/turfs/:id
+POST   /api/v1/turfs
+PATCH  /api/v1/turfs/:id
+DELETE /api/v1/turfs/:id
+----
+
+.Bookings
+[source,text]
+----
+GET    /api/v1/bookings
+GET    /api/v1/bookings/:id
+POST   /api/v1/bookings
+PATCH  /api/v1/bookings/:id
+POST   /api/v1/bookings/:id/cancel
+----
+
+.Tournaments
+[source,text]
+----
+GET    /api/v1/tournaments
+GET    /api/v1/tournaments/:id
+POST   /api/v1/tournaments
+POST   /api/v1/tournaments/:id/register
+GET    /api/v1/tournaments/:id/fixtures
+----
+
+.Teams
+[source,text]
+----
+GET    /api/v1/teams
+GET    /api/v1/teams/:id
+POST   /api/v1/teams
+POST   /api/v1/teams/:id/members
+----
+
+These are proposed endpoints. Implement only the endpoints required by the actual feature requirements.
+
+== 8. API Response Convention
+
+All new API endpoints should return a consistent response structure.
+
+=== 8.1 Successful Response
+
+[source,json]
+----
+{
+  "success": true,
+  "message": "Games fetched successfully",
+  "data": [
+    {
+      "id": "game-123",
+      "location": "Dhanmondi",
+      "maxPlayers": 12
+    }
+  ]
+}
+----
+
+=== 8.2 Single Resource Response
+
+[source,json]
+----
+{
+  "success": true,
+  "message": "Game fetched successfully",
+  "data": {
+    "id": "game-123",
+    "location": "Dhanmondi",
+    "maxPlayers": 12
+  }
+}
+----
+
+=== 8.3 Error Response
+
+[source,json]
+----
+{
+  "success": false,
+  "message": "Game not found",
+  "error": {
+    "code": "GAME_NOT_FOUND"
+  }
+}
+----
+
+=== 8.4 HTTP Status Codes
+
+[cols="1,1,2",options="header"]
+|===
+|Status |Name |Usage
+
+|200
+|OK
+|Successful request.
+
+|201
+|Created
+|Resource successfully created.
+
+|204
+|No Content
+|Successful request without a response body.
+
+|400
+|Bad Request
+|Invalid request data.
+
+|401
+|Unauthorized
+|Authentication is required or invalid.
+
+|403
+|Forbidden
+|User does not have permission.
+
+|404
+|Not Found
+|Resource does not exist.
+
+|409
+|Conflict
+|Duplicate operation or conflicting state.
+
+|422
+|Unprocessable Entity
+|Request is syntactically valid but fails business validation.
+
+|500
+|Internal Server Error
+|Unexpected server failure.
+|===
+
+=== 8.5 Response Rules
+
+* Use the same success structure across new endpoints.
+* Use the same error structure across new endpoints.
+* Do not expose stack traces or raw database errors.
+* Return appropriate HTTP status codes.
+* Use meaningful error codes.
+* Do not return passwords, secrets or unnecessary sensitive fields.
+* Do not change existing response formats without coordinating frontend changes.
+
+== 9. Request Validation
+
+All incoming data must be validated before it reaches business logic.
+
+Validate:
+
+* Required fields.
+* Field types.
+* String lengths.
+* Numeric ranges.
+* Date and time formats.
+* Resource IDs.
+* User permissions.
+* Business constraints.
+
+Fastify supports JSON Schema validation.
+
+Example:
+
+[source,typescript]
+----
+const createGameSchema = {
+    body: {
+        type: "object",
+        required: ["location", "maxPlayers"],
+        properties: {
+            location: {
+                type: "string",
+                minLength: 1
+            },
+            maxPlayers: {
+                type: "integer",
+                minimum: 2
+            }
+        }
+    }
+};
+----
+
+This is an illustrative schema. Apply the project's chosen validation approach consistently.
+
+Never trust values supplied by the frontend without server-side validation.
+
+== 10. Error Handling
+
+Errors must be handled consistently.
+
+Examples of application error codes:
+
+[source,text]
+----
+GAME_NOT_FOUND
+GAME_FULL
+ALREADY_JOINED
+
+TURF_NOT_FOUND
+TURF_UNAVAILABLE
+
+BOOKING_NOT_FOUND
+BOOKING_ALREADY_CANCELLED
+
+TOURNAMENT_NOT_FOUND
+ALREADY_REGISTERED
+
+USER_NOT_FOUND
+UNAUTHORIZED
+FORBIDDEN
+----
+
+Rules:
+
+* Handle expected business errors explicitly.
+* Log unexpected errors using Fastify's logger.
+* Return safe error messages to the frontend.
+* Do not expose database credentials or internal stack traces.
+* Do not silently ignore failures.
+* Use consistent HTTP status codes.
+
+Example controller pattern:
+
+[source,typescript]
+----
+export const exampleController = async (app, request, reply) => {
+    try {
+        const result = await exampleService(app);
+
+        return reply.status(200).send({
+            success: true,
+            message: "Operation successful",
+            data: result
+        });
+
+    } catch (error) {
+        app.log.error(error);
+
+        return reply.status(500).send({
+            success: false,
+            message: "Internal server error",
+            error: {
+                code: "INTERNAL_SERVER_ERROR"
+            }
+        });
+    }
+};
+----
+
+This is a simplified example. Add proper request types and specific handling for expected errors.
+
+== 11. Prisma and Database Convention
+
+This is one of the most important shared rules.
+
+Turfon uses:
+
+* One PostgreSQL database.
+* One Prisma schema.
+* One shared Prisma Client integration.
+
+=== 11.1 Shared Schema Location
+
+[source,text]
+----
+turfon/prisma/schema.prisma
+----
+
+Never create another schema inside:
+
+[source,text]
+----
+frontend/prisma/
+backend/prisma/
+----
+
+All database models must be coordinated in the root schema.
+
+=== 11.2 Shared Prisma Client
+
+The existing plugin is:
+
+[source,text]
+----
+backend/src/plugins/prisma.ts
+----
+
+It creates and decorates one shared Prisma Client instance.
+
+Use the existing instance in services:
+
+[source,typescript]
+----
+import type { FastifyInstance } from "fastify";
+
+export const getAllGames = async (app: FastifyInstance) => {
+
+    const games = await app.prisma.game.findMany();
+
+    return games;
+};
+----
+
+Never create a new Prisma Client inside every service.
+
+Avoid:
+
+[source,typescript]
+----
+const prisma = new PrismaClient();
+----
+
+inside individual feature services.
+
+=== 11.3 Database Query Rules
+
+* Database queries belong in service files.
+* Use Prisma's generated types.
+* Select only necessary fields where appropriate.
+* Use transactions when multiple database operations must succeed or fail together.
+* Handle missing records.
+* Avoid unnecessary queries.
+* Check uniqueness constraints and relations.
+* Do not expose internal database fields unnecessarily.
+
+=== 11.4 Shared Schema Changes
+
+Before modifying `schema.prisma`:
+
+1. Inform the team.
+2. Explain which model or fields need changing.
+3. Check existing relations.
+4. Check whether another developer is changing the same model.
+5. Agree on the migration.
+6. Generate and test the migration in a coordinated environment.
+7. Commit the schema and migration together.
+
+[WARNING]
+====
+Never run `prisma migrate reset` against a shared database.
+
+Never independently run destructive database commands.
+
+Never delete migrations that have already been applied without a coordinated recovery plan.
+====
+
+=== 11.5 Migration Rules
+
+* Migrations must be committed to Git.
+* Migration names should describe the change.
+* Review migration SQL before applying it to shared environments.
+* Coordinate migration execution.
+* Do not let multiple developers independently generate competing migrations for the same schema changes.
+* Keep local and shared database states coordinated.
+
+Example migration command:
+
+[source,powershell]
+----
+npx prisma migrate dev --schema ../prisma/schema.prisma --name add_feature_field
+----
+
+Run this only after the team agrees on the schema change and database target.
+
+=== 11.6 Seed Rules
+
+The shared seed file is:
+
+[source,text]
+----
+prisma/seed.ts
+----
+
+Coordinate seed changes.
+
+Seed data should be repeatable where possible and must not accidentally delete real application data.
+
+== 12. Frontend and Backend Communication
+
+The frontend must communicate with the Fastify backend using HTTP requests.
+
+New frontend features should not directly query Prisma.
+
+=== 12.1 Environment Variables
+
+Frontend local environment:
+
+[source,env]
+----
+NEXT_PUBLIC_API_URL=http://localhost:5000
+----
+
+Backend environment variables should be stored in the root environment configuration as required by the existing backend setup.
+
+Never commit real secrets.
+
+Maintain `.env.example` with placeholder values only.
+
+=== 12.2 Fetch Example
+
+[source,typescript]
+----
+const response = await fetch(
+    `${process.env.NEXT_PUBLIC_API_URL}/api/v1/games`
+);
+
+const result = await response.json();
+
+if (!response.ok || !result.success) {
+    throw new Error(result.message || "Failed to fetch games");
+}
+
+return result.data;
+----
+
+Adapt error handling to the actual response and HTTP contract.
+
+=== 12.3 Frontend Responsibilities
+
+The frontend should handle:
+
+* Displaying information.
+* Collecting user input.
+* Form state.
+* Loading states.
+* Error messages.
+* Calling backend APIs.
+* Displaying API responses.
+
+The backend should handle:
+
+* Business rules.
+* Authentication and authorization.
+* Database access.
+* Data validation.
+* Security checks.
+* Resource availability.
+* Persistent changes.
+
+Never rely only on frontend validation for security.
+
+== 13. Authentication and Authorization
+
+Authentication and authorization must be handled by the backend.
+
+Rules:
+
+* Never trust a user ID supplied by the frontend as proof of identity.
+* Derive the authenticated user from a verified session or token.
+* Check user permissions on the server.
+* Verify resource ownership where required.
+* Protect payment, booking and management endpoints.
+* Do not expose password hashes or authentication secrets.
+* Keep authentication implementation consistent across modules.
+
+Role-based access must be enforced by backend authorization checks.
+
+The exact authentication mechanism should be agreed upon before implementation across all features.
+
+== 14. Security Convention
+
+All developers must follow these rules:
+
+* Keep secrets in environment variables.
+* Never commit `.env` files.
+* Never expose database credentials.
+* Validate all incoming requests.
+* Sanitize and safely handle user-provided data.
+* Enforce authentication and authorization.
+* Avoid exposing internal errors.
+* Use appropriate CORS configuration.
+* Do not trust prices or payment status supplied by the frontend.
+* Verify payment results on the backend.
+* Prevent unauthorized resource modifications.
+* Avoid logging passwords, tokens or payment secrets.
+
+== 15. Git and GitHub Workflow
+
+All development must follow feature-based Git workflow.
+
+=== 15.1 Main Branch
+
+`main` is the stable integrated branch.
+
+Rules:
+
+* Do not develop directly on `main`.
+* Do not force-push to `main`.
+* Merge reviewed and tested pull requests.
+* Keep `main` working.
+
+=== 15.2 Feature Branches
+
+Each developer must create their own feature branches from the latest `main`.
+
+Examples:
+
+[source,text]
+----
+feature/turf-search
+feature/turf-booking
+feature/payment-integration
+
+feature/tournament-discovery
+feature/team-registration
+feature/fixtures-calendar
+
+feature/join-game
+feature/player-search
+feature/player-invitations
+
+feature/dedicated-backend
+----
+
+These are examples, not a requirement to create all branches immediately.
+
+=== 15.3 Starting a New Feature
+
+[source,powershell]
+----
+git switch main
+git pull origin main
+
+git switch -c feature/your-feature-name
+----
+
+=== 15.4 Saving Work
+
+[source,powershell]
+----
+git status
+
+git add <specific-files>
+
+git commit -m "feat: add turf search API"
+
+git push -u origin feature/your-feature-name
+----
+
+Review the staged files before committing.
+
+Avoid `git add .` when the working tree contains unrelated files.
+
+=== 15.5 Pull Request Workflow
+
+1. Push your feature branch.
+2. Open a Pull Request on GitHub.
+3. Set the base branch to `main`.
+4. Explain what changed.
+5. List testing performed.
+6. Identify database schema or migration changes.
+7. Request review.
+8. Fix review comments.
+9. Merge after approval and successful checks.
+
+Never merge untested backend changes.
+
+=== 15.6 Branch Synchronization
+
+Before starting a new feature, update your local `main`.
+
+If `main` receives changes while you are working, coordinate and update your feature branch.
+
+Do not blindly overwrite another developer's changes.
+
+== 16. Commit Message Convention
+
+Use the following prefixes:
+
+[cols="1,2",options="header"]
+|===
+|Prefix |Purpose
+
+|feat:
+|New functionality.
+
+|fix:
+|Bug fixes.
+
+|refactor:
+|Code restructuring without intended behavior changes.
+
+|docs:
+|Documentation changes.
+
+|style:
+|Formatting or styling changes.
+
+|test:
+|Test-related changes.
+
+|chore:
+|Dependencies and maintenance.
+|===
+
+Examples:
+
+[source,text]
+----
+feat: add turf search API
+feat: implement tournament registration
+fix: prevent duplicate game registration
+refactor: improve booking service
+docs: update backend convention
+chore: update backend dependencies
+----
+
+== 17. Team Responsibilities
+
+The following ownership is the initial division of responsibilities.
+
+[cols="1,2,2",options="header"]
+|===
+|Developer |Assigned Features |Backend Responsibility
+
+|Badhan
+|Join Game, Player Search by Position, Player Invitations, Player Availability and Geocoding
+|Games and player-related modules; shared backend coordination.
+
+|Tasnim
+|Turf Search and Listing, Availability and Booking, Payment and Maps
+|Turfs, bookings, availability and payment modules.
+
+|Sabit
+|Tournament Discovery, Team Registration, Fixtures and Calendar
+|Tournaments, teams, registration and fixtures modules.
+|===
+
+=== 17.1 Shared Responsibilities
+
+All three developers must coordinate:
+
+* Prisma schema modifications.
+* Database migrations.
+* Shared model relations.
+* API response conventions.
+* Module registration.
+* Authentication and authorization.
+* Integration testing.
+* Pull request reviews.
+
+Feature ownership does not prevent other developers from reviewing or contributing.
+
+== 18. Module Registration
+
+All backend feature modules must be registered through:
+
+[source,text]
+----
+backend/src/modules/index.ts
+----
+
+Example of the intended registration pattern:
+
+[source,typescript]
+----
+import type { FastifyInstance } from "fastify";
+
+import gamesRoutes from "./games/games.routes.js";
+import demoUsersRoutes from "./demo-users/demo-users.routes.js";
+
+const registerModules = async (app: FastifyInstance) => {
+
+    await app.register(gamesRoutes, {
+        prefix: "/api/v1/games"
+    });
+
+    await app.register(demoUsersRoutes, {
+        prefix: "/api/v1/demo-users"
+    });
+
+};
+
+export default registerModules;
+----
+
+Add new feature registrations here when the modules exist.
+
+[IMPORTANT]
+====
+Coordinate changes to `modules/index.ts`.
+
+Multiple developers editing the same central registration file can cause merge conflicts.
+
+Do not register a second Fastify server for an individual feature.
+====
+
+== 19. Testing Requirements
+
+Every developer must test their feature before submitting a Pull Request.
+
+=== 19.1 TypeScript Check
+
+From the backend directory:
+
+[source,powershell]
+----
+npm run typecheck
+----
+
+=== 19.2 Build
+
+[source,powershell]
+----
+npm run build
+----
+
+=== 19.3 API Testing
+
+Test all endpoints using a browser, Postman, Thunder Client or another HTTP client.
+
+Check:
+
+* Correct HTTP method.
+* Correct endpoint path.
+* Correct status code.
+* Correct response structure.
+* Valid and invalid requests.
+* Missing resources.
+* Duplicate operations.
+* Database behavior.
+* Authentication and permissions where applicable.
+
+=== 19.4 Frontend Testing
+
+Check:
+
+* API connectivity.
+* Loading state.
+* Empty state.
+* Error state.
+* Successful response.
+* Form validation.
+* Responsive layout.
+* Existing features still work.
+
+=== 19.5 Database Testing
+
+Verify:
+
+* Data is stored correctly.
+* Relations work correctly.
+* Duplicate records are prevented.
+* Transactions work where necessary.
+* No unrelated records are modified.
+
+Do not test destructive operations against shared production data.
+
+== 20. Existing Code Migration Plan
+
+The new backend structure does not mean existing features should be rewritten immediately.
+
+Migrate one feature at a time.
+
+=== 20.1 Games
+
+Existing Games API functionality has already been moved into:
+
+[source,text]
+----
+backend/src/modules/games/
+----
+
+The frontend Games page has been connected to Fastify.
+
+The old Next.js API route has been removed.
+
+The current Games endpoint and response format still need coordinated migration if adopting the versioned API and standardized response envelope.
+
+=== 20.2 Demo Users
+
+The Demo Users endpoint has already been moved into:
+
+[source,text]
+----
+backend/src/modules/demo-users/
+----
+
+The old Next.js API route has been removed.
+
+=== 20.3 Turfs
+
+Existing file:
+
+[source,text]
+----
+frontend/src/app/api/turfs/route.ts
+----
+
+This belongs to the existing Turf feature.
+
+Migration plan:
+
+1. Preserve the existing implementation.
+2. Create the Fastify Turf module.
+3. Move the database logic into the Turf service.
+4. Create controller and routes.
+5. Connect the frontend to the new endpoint.
+6. Test the feature.
+7. Remove the old route only after confirming no callers depend on it.
+
+=== 20.4 Tournaments
+
+Existing data access:
+
+[source,text]
+----
+frontend/src/lib/data/tournaments.ts
+----
+
+This currently contains direct Prisma access.
+
+Migration plan:
+
+1. Preserve existing functionality.
+2. Create the Tournament backend module.
+3. Move database operations into backend services.
+4. Create the required endpoints.
+5. Connect the frontend to Fastify.
+6. Test tournament discovery and registration.
+7. Remove obsolete direct database dependencies only after migration.
+
+=== 20.5 Shared Prisma File
+
+Existing file:
+
+[source,text]
+----
+frontend/src/lib/prisma.ts
+----
+
+Do not delete this file until all frontend dependencies on it have been migrated and checked.
+
+== 21. Environment and Configuration
+
+=== 21.1 Environment Variables
+
+Use environment variables for:
+
+* Database connection.
+* API base URLs.
+* Authentication secrets.
+* Payment provider credentials.
+* Third-party API keys.
+* Deployment configuration.
+
+Never commit real credentials.
+
+=== 21.2 Environment Files
+
+Expected examples:
+
+[source,text]
+----
+turfon/.env
+turfon/.env.example
+turfon/frontend/.env.local
+----
+
+The root `.env` contains private backend/database configuration.
+
+The frontend `.env.local` contains the public API URL.
+
+Only expose values prefixed with `NEXT_PUBLIC_` when they are safe for browser access.
+
+=== 21.3 CORS
+
+Configure Fastify CORS to allow the intended frontend origin.
+
+For local development:
+
+[source,text]
+----
+http://localhost:3000
+----
+
+For production, configure the actual deployed frontend origin.
+
+Do not use unrestricted CORS as a substitute for proper security.
+
+== 22. Important Rules for Shared Development
+
+[IMPORTANT]
+====
+1. One Fastify server for the entire application.
+2. One shared Prisma schema.
+3. One shared PostgreSQL database.
+4. No separate backend servers.
+5. No duplicate Prisma clients in feature services.
+6. No direct Prisma queries in new frontend features.
+7. No uncoordinated schema migrations.
+8. No direct development on main.
+9. No deleting existing APIs before migration is complete.
+10. No merging untested changes.
+====
+
+== 23. Definition of Done
+
+A feature is considered ready for integration when:
+
+* [ ] Frontend functionality is implemented.
+* [ ] Backend module follows the shared structure.
+* [ ] Routes and request validation are implemented.
+* [ ] Controllers return the standard response format.
+* [ ] Services contain the business logic.
+* [ ] Database operations use the shared Prisma instance.
+* [ ] Authentication and authorization are handled where required.
+* [ ] Error cases are handled.
+* [ ] API endpoints have been tested.
+* [ ] Frontend has been tested against the backend.
+* [ ] `npm run typecheck` passes.
+* [ ] `npm run build` passes.
+* [ ] Shared schema changes have been coordinated.
+* [ ] Git changes have been reviewed.
+* [ ] Pull Request is ready for review.
+
+== 24. Recommended Development Order
+
+The team should follow this order:
+
+. Review and merge the dedicated backend PR.
+. All developers pull the updated `main`.
+. Each developer creates a feature branch.
+. Agree on the response envelope and API prefix.
+. Agree on authentication and validation conventions before adding protected endpoints.
+. Implement backend modules for assigned features.
+. Connect frontend pages to Fastify.
+. Coordinate shared Prisma changes.
+. Test features independently.
+. Submit Pull Requests.
+. Integrate and test the complete application.
+
+== 25. Final Architecture Summary
+
+[source,text]
+----
+                    TURFON
+                       |
+          +------------+------------+
+          |                         |
+       FRONTEND                  BACKEND
+          |                         |
+       Next.js                   Node.js
+       React                     Fastify
+       TypeScript                TypeScript
+          |                         |
+          |                   One API Server
+          |                         |
+          |            +------------+------------+
+          |            |            |            |
+          |          Games        Turfs     Tournaments
+          |            |            |            |
+          |          Teams       Bookings      Fixtures
+          |            |            |            |
+          |            +------------+------------+
+          |                         |
+          |                    Prisma Client
+          |                         |
+          +-------------------------+
+                                    |
+                               PostgreSQL
+----
+
+== 26. Final Agreement
+
+This document is the proposed shared development convention for Turfon.
+
+All developers should follow the same architecture and coordinate changes to shared resources.
+
+The objective is not to force everyone to write identical code. The objective is to make sure everyone's code works together inside one maintainable application.
+
+[quote]
+____
+One frontend. One backend. One database. Independent feature modules. Coordinated development.
+____
+
+*Document:* Turfon Backend Development Convention +
+*Version:* 1.0 +
+*Status:* Proposed for team agreement +
+*Last updated:* December 2026
