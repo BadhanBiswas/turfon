@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  output   = "../backend/node_modules/.prisma/client"
 }
 
 datasource db {
@@ -7,98 +8,115 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id          String       @id @default(cuid())
-  email       String       @unique
-  name        String?
-  image       String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  roles       UserRole[]
-  teamMembers TeamMember[]
-
-  @@map("users")
-}
-
-model Role {
-  id        String     @id @default(cuid())
-  key       String     @unique
-  name      String
-  createdAt DateTime   @default(now())
-  users     UserRole[]
-
-  @@map("roles")
-}
-
-model UserRole {
-  userId     String
-  roleId     String
-  assignedAt DateTime @default(now())
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@id([userId, roleId])
-  @@index([roleId])
-  @@map("user_roles")
-}
-
-model Team {
-  id          String       @id @default(cuid())
-  name        String
-  slug        String       @unique
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  members     TeamMember[]
-
-  @@map("teams")
-}
-
 enum TeamRole {
   CAPTAIN
   MEMBER
 }
 
-model TeamMember {
-  teamId   String
-  userId   String
-  role     TeamRole @default(MEMBER)
-  joinedAt DateTime @default(now())
-  team     Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([teamId, userId])
-  @@index([userId])
-  @@map("team_members")
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
-
-
-// Paste into prisma/schema.prisma, then run:
-//   npx prisma migrate dev --name add_tournament
 
 enum TournamentFormat {
   KNOCKOUT
+  GROUP_KNOCKOUT
   ROUND_ROBIN
   LEAGUE
-  GROUP_KNOCKOUT
+}
+
+model User {
+  id        String       @id @default(cuid())
+  email     String       @unique
+  name      String
+  createdAt DateTime     @default(now())
+  roles     UserRole[]
+  teams     TeamMember[]
+
+  organizedTournaments Tournament[]             @relation("OrganizedTournaments")
+  registrations        TournamentRegistration[]
+}
+
+model Role {
+  id    String     @id @default(cuid())
+  key   String     @unique
+  name  String
+  users UserRole[]
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model Team {
+  id        String       @id @default(cuid())
+  name      String       @unique
+  createdAt DateTime     @default(now())
+  members   TeamMember[]
+
+  registrations TournamentRegistration[]
+}
+
+model TeamMember {
+  teamId String
+  userId String
+  role   TeamRole @default(MEMBER)
+  team   Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+}
+
+model Game {
+  id         String   @id @default(cuid())
+  location   String
+  maxPlayers Int
+  startsAt   DateTime
+  createdAt  DateTime @default(now())
 }
 
 model Tournament {
-  id                   String           @id @default(cuid())
-  name                 String
-  description          String?
-  location             String           // city / area, e.g. "Dhaka"
-  venue                String?          // turf name or address
-  format               TournamentFormat
-  startDate            DateTime
-  endDate              DateTime?
-  registrationOpensAt  DateTime
+  id                  String           @id @default(cuid())
+  name                String
+  venue               String
+  city                String
+  description         String
+  format              TournamentFormat
+  startsAt            DateTime
+  registrationOpensAt DateTime
   registrationDeadline DateTime
-  entryFee             Int              @default(0)
-  maxTeams             Int
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
+  maxTeams            Int
+  entryFee            Int              @default(0)
+  createdAt           DateTime         @default(now())
 
-  @@index([startDate])
-  @@index([location])
-  @@index([format])
+  // Optional so tournaments created before Feature 2 keep working.
+  organizerId   String?
+  organizer     User?                    @relation("OrganizedTournaments", fields: [organizerId], references: [id], onDelete: SetNull)
+  registrations TournamentRegistration[]
+
+  @@index([startsAt])
+}
+
+model TournamentRegistration {
+  id             String             @id @default(cuid())
+  tournamentId   String
+  teamId         String
+  registeredById String
+  status         RegistrationStatus @default(PENDING)
+  note           String?
+  createdAt      DateTime           @default(now())
+  decidedAt      DateTime?
+
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  team         Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  registeredBy User       @relation(fields: [registeredById], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, teamId])
+  @@index([tournamentId, status])
 }
