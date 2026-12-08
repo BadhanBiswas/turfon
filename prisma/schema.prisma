@@ -8,6 +8,7 @@ datasource db {
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
+
 model User {
   id                 String            @id @default(cuid())
   email              String            @unique
@@ -19,6 +20,10 @@ model User {
   teamMembers        TeamMember[]
   hostedGames        Game[]
   gameParticipations GameParticipant[]
+
+  // ADDED
+  organizedTournaments Tournament[]             @relation("OrganizedTournaments")
+  registrations        TournamentRegistration[]
 
   @@map("users")
 }
@@ -52,6 +57,9 @@ model Team {
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
   members   TeamMember[]
+
+  // ADDED
+  registrations TournamentRegistration[]
 
   @@map("teams")
 }
@@ -130,9 +138,41 @@ model Tournament {
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
+  // ADDED (optional, so existing tournaments keep working)
+  organizerId   String?
+  organizer     User?                    @relation("OrganizedTournaments", fields: [organizerId], references: [id], onDelete: SetNull)
+  registrations TournamentRegistration[]
+
   @@index([startDate])
   @@index([location])
   @@index([format])
+}
+
+// ADDED
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ADDED
+model TournamentRegistration {
+  id             String             @id @default(cuid())
+  tournamentId   String
+  teamId         String
+  registeredById String
+  status         RegistrationStatus @default(PENDING)
+  note           String?
+  createdAt      DateTime           @default(now())
+  decidedAt      DateTime?
+
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  team         Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  registeredBy User       @relation(fields: [registeredById], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, teamId])
+  @@index([tournamentId, status])
+  @@map("tournament_registrations")
 }
 
 model Turf {

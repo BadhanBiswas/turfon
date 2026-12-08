@@ -1,6 +1,6 @@
-import { getRegistrationStatus } from "@/lib/data/tournaments";
+import Link from "next/link";
+import type { Tournament } from "@/lib/data/tournaments";
 import { FORMAT_LABELS } from "@/lib/validations/tournament";
-import type { Tournament } from "@prisma/client";
 import { CalendarDays, Clock, MapPin, Trophy, Users } from "lucide-react";
 
 const STATUS_STYLES = {
@@ -16,12 +16,13 @@ const fmt = new Intl.DateTimeFormat("en-GB", {
 });
 
 export function TournamentCard({ tournament }: { tournament: Tournament }) {
-  const status = STATUS_STYLES[getRegistrationStatus(tournament)];
+  const status = STATUS_STYLES[tournament.status];
+  const entryFee = Number(tournament.entryFee);
 
   const details = [
-    { icon: CalendarDays, label: "Starts", value: fmt.format(tournament.startDate) },
-    { icon: Clock, label: "Register by", value: fmt.format(tournament.registrationDeadline) },
-    { icon: Users, label: "Teams", value: `Up to ${tournament.maxTeams}` },
+    { icon: CalendarDays, label: "Starts", value: fmt.format(new Date(tournament.startDate)) },
+    { icon: Clock, label: "Register by", value: fmt.format(new Date(tournament.registrationDeadline)) },
+    { icon: Users, label: "Teams", value: `${tournament.approvedTeams} / ${tournament.maxTeams}` },
     { icon: Trophy, label: "Format", value: FORMAT_LABELS[tournament.format] },
   ];
 
@@ -59,9 +60,16 @@ export function TournamentCard({ tournament }: { tournament: Tournament }) {
         <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4">
           <span className="text-sm text-slate-500">Entry fee</span>
           <span className="text-2xl font-bold text-emerald-700">
-            {tournament.entryFee === 0 ? "Free" : `\u09F3${tournament.entryFee.toLocaleString("en-US")}`}
+            {entryFee === 0 ? "Free" : `\u09F3${entryFee.toLocaleString("en-US")}`}
           </span>
         </div>
+
+        <Link
+          href={`/tournaments/${tournament.id}/register`}
+          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-emerald-700"
+        >
+          Register
+        </Link>
       </div>
     </article>
   );
