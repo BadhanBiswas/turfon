@@ -1,65 +1,36 @@
-import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma"; // adjust if your Prisma client lives elsewhere
+import { apiGet } from "@/lib/api";
 import type { TournamentFilters } from "@/lib/validations/tournament";
 
 export type RegistrationStatus = "OPEN" | "UPCOMING" | "CLOSED";
 
-/** Registration status is derived from dates, so it never goes stale. */
-export function getRegistrationStatus(
-  t: { registrationOpensAt: Date; registrationDeadline: Date },
-  now = new Date()
-): RegistrationStatus {
-  if (now < t.registrationOpensAt) return "UPCOMING";
-  if (now > t.registrationDeadline) return "CLOSED";
-  return "OPEN";
-}
+// Shape of one tournament as sent by the backend (dates arrive as text).
+export type Tournament = {
+  id: string;
+  name: string;
+  description: string | null;
+  location: string;
+  venue: string | null;
+  format: "KNOCKOUT" | "ROUND_ROBIN" | "LEAGUE" | "GROUP_KNOCKOUT";
+  startDate: string;
+  registrationOpensAt: string;
+  registrationDeadline: string;
+  maxTeams: number;
+  entryFee: number;
+  approvedTeams: number;
+  status: RegistrationStatus;
+};
+
+const toDay = (d: Date) => d.toISOString().slice(0, 10);
 
 export async function getTournaments(filters: TournamentFilters) {
-  const now = new Date();
-  const and: Prisma.TournamentWhereInput[] = [];
+  const params = new URLSearchParams();
+  if (filters.q) params.set("q", filters.q);
+  if (filters.location) params.set("location", filters.location);
+  if (filters.format) params.set("format", filters.format);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.from) params.set("from", toDay(filters.from));
+  if (filters.to) params.set("to", toDay(filters.to));
 
-  if (filters.q) {
-    and.push({
-      OR: [
-        { name: { contains: filters.q, mode: "insensitive" } },
-        { description: { contains: filters.q, mode: "insensitive" } },
-        { venue: { contains: filters.q, mode: "insensitive" } },
-      ],
-    });
-  }
-
-  if (filters.location) {
-    and.push({
-      OR: [
-        { location: { contains: filters.location, mode: "insensitive" } },
-        { venue: { contains: filters.location, mode: "insensitive" } },
-      ],
-    });
-  }
-
-  if (filters.format) and.push({ format: filters.format });
-
-  if (filters.from) and.push({ startDate: { gte: filters.from } });
-  if (filters.to) {
-    const end = new Date(filters.to);
-    end.setUTCHours(23, 59, 59, 999);
-    and.push({ startDate: { lte: end } });
-  }
-
-  if (filters.status === "OPEN") {
-    and.push({
-      registrationOpensAt: { lte: now },
-      registrationDeadline: { gte: now },
-    });
-  } else if (filters.status === "UPCOMING") {
-    and.push({ registrationOpensAt: { gt: now } });
-  } else if (filters.status === "CLOSED") {
-    and.push({ registrationDeadline: { lt: now } });
-  }
-
-  return prisma.tournament.findMany({
-    where: and.length ? { AND: and } : undefined,
-    orderBy: { startDate: "asc" },
-    take: 50,
-  });
+  const query = params.toString();
+  return apiGet<Tournament[]>(`/api/v1/tournaments${query ? `?${query}` : ""}`);
 }
