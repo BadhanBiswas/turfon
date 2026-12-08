@@ -1,6 +1,6 @@
 
 "use client";
-
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import GameTabs from "@/features/games/components/GameTabs";
 import GameCard from "@/features/games/components/GameCard";
@@ -175,11 +175,23 @@ useEffect(() => {
       </option>
     ))}
   </select>
+  </div>
+<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+
+  <GameTabs
+    activeTab={activeTab}
+    onTabChange={setActiveTab}
+  />
+
+  <Link
+    href="/games/create"
+    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#55DC2E] px-6 py-3 font-semibold text-black transition hover:bg-[#45c923]"
+  >
+    <span className="text-xl">+</span>
+    Create Game
+  </Link>
+
 </div>
-      <GameTabs
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-      />
 
       {/* Tab content */}
 

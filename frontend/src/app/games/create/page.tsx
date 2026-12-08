@@ -11,6 +11,12 @@ interface Turf {
   pricePerHour: number;
 }
 
+interface DemoUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function CreateGamePage() {
@@ -33,6 +39,9 @@ export default function CreateGamePage() {
   const [positionsNeeded, setPositionsNeeded] = useState("Any position");
   const [maxPlayers, setMaxPlayers] = useState("12");
   const [totalPrice, setTotalPrice] = useState("600");
+  const [hostId, setHostId] = useState("");
+  const [demoUsers, setDemoUsers] = useState<DemoUser[]>([]);
+  const [submitting, setSubmitting] = useState(false);
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -61,6 +70,26 @@ export default function CreateGamePage() {
     fetchTurfs();
   }, []);
 
+  useEffect(() => {
+    const fetchDemoUsers = async () => {
+      try {
+        const response = await fetch(`${API_URL}/demo-users`);
+        const users = await response.json();
+
+        if (!response.ok || !Array.isArray(users)) {
+          throw new Error("Failed to load demo hosts.");
+        }
+
+        setDemoUsers(users);
+        if (users.length > 0) setHostId(users[0].id);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not load demo hosts.");
+      }
+    };
+
+    fetchDemoUsers();
+  }, []);
+
   // Get today's date using local time
   const today = new Date();
   const minDate =
@@ -77,7 +106,7 @@ export default function CreateGamePage() {
   const perPersonPrice =
     validPlayers && validPrice ? Math.ceil(price / players) : 0;
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setError("");
@@ -116,9 +145,47 @@ export default function CreateGamePage() {
       return;
     }
 
-    setMessage(
-      "Form validated and turf selected. Game creation backend integration is still pending."
-    );
+    //if (!hostId) {
+      //setError("Please select a host.");
+      //return;
+    //}
+
+    const selectedTurf = turfs.find((item) => item.id === turf);
+    if (!selectedTurf) {
+      setError("Please choose a valid registered turf.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const response = await fetch(`${API_URL}/games`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          hostId,
+          turfId: selectedTurf.id,
+          location: `${selectedTurf.name}, ${selectedTurf.location}`,
+          startsAt: new Date(`${date}T${startTime}:00`).toISOString(),
+          endsAt: new Date(`${date}T${endTime}:00`).toISOString(),
+          skillLevel,
+          maxPlayers: players,
+          positionsNeeded: `${gameFormat} - ${positionsNeeded}`,
+          totalPrice: price,
+        }),
+      });
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Could not create the game.");
+      }
+
+      setMessage("Game created successfully.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the game.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

@@ -1,6 +1,44 @@
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { getAllGames, joinGame } from "./games.service.js";
+import { createGame, getAllGames, joinGame } from "./games.service.js";
+
+export const createGameController = async (
+    app: FastifyInstance,
+    request: FastifyRequest<{
+        Body: {
+            hostId?: string;
+            turfId?: string;
+            location?: string;
+            startsAt?: string;
+            endsAt?: string;
+            skillLevel?: string;
+            maxPlayers?: number;
+            positionsNeeded?: string;
+            totalPrice?: number;
+        };
+    }>,
+    reply: FastifyReply
+) => {
+    try {
+        const result = await createGame(app, request.body ?? {});
+        return reply.status(201).send(result);
+    } catch (error) {
+        if (error instanceof Error) {
+            if (error.message === "HOST_NOT_FOUND") {
+                return reply.status(400).send({ error: "Selected host does not exist" });
+            }
+            if (error.message === "TURF_NOT_FOUND") {
+                return reply.status(400).send({ error: "Selected turf does not exist" });
+            }
+            if (error.message === "INVALID_GAME") {
+                return reply.status(400).send({ error: "Invalid game details" });
+            }
+        }
+
+        app.log.error(error, "Error creating game");
+        return reply.status(500).send({ error: "Failed to create game" });
+    }
+};
 
 // GET /games
 export const getGamesController = async (
