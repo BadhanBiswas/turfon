@@ -10,9 +10,9 @@ const app = Fastify({
 
 // Allow requests from Next.js frontend
 app.register(cors, {
-    origin: "http://localhost:3000"
+    origin: "http://localhost:3000",
+    methods: ["GET", "HEAD", "POST", "PATCH"]
 });
-
 // Register shared Prisma connection
 app.register(prismaPlugin);
 
