@@ -71,7 +71,7 @@ export function TournamentFilters() {
         <SelectTrigger className="w-full">
           <SelectValue placeholder="Format" />
         </SelectTrigger>
-        <SelectContent position="popper" sideOffset={4} className="z-50 bg-white">
+        <SelectContent sideOffset={4} className="z-50 bg-white">
           <SelectItem value="all">All formats</SelectItem>
           {TOURNAMENT_FORMATS.map((f) => (
             <SelectItem key={f} value={f}>
@@ -88,7 +88,7 @@ export function TournamentFilters() {
         <SelectTrigger className="w-full">
           <SelectValue placeholder="Registration" />
         </SelectTrigger>
-        <SelectContent position="popper" sideOffset={4} className="z-50 bg-white">
+        <SelectContent sideOffset={4} className="z-50 bg-white">
           <SelectItem value="all">Any status</SelectItem>
           <SelectItem value="OPEN">Open</SelectItem>
           <SelectItem value="UPCOMING">Opens soon</SelectItem>

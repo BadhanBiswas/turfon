@@ -11,7 +11,7 @@ type SearchParams = Record<string, string | string[] | undefined>;
 export default async function TournamentsPage({
   searchParams,
 }: {
-  searchParams: Promise<SearchParams> | SearchParams; // Promise in Next 15, plain object in Next 14
+  searchParams: Promise<SearchParams>;
 }) {
   const filters = parseTournamentFilters(await searchParams);
   const tournaments = await getTournaments(filters);
