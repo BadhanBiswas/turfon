@@ -1,39 +1,59 @@
 
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import cookie from "@fastify/cookie";
+import jwt from "@fastify/jwt";
+import dotenv from "dotenv";
+import { resolve } from "node:path";
+
 import prismaPlugin from "./plugins/prisma.js";
 import registerModules from "./modules/index.js";
 
-const app = Fastify({
-    logger: true
+dotenv.config({
+    path: resolve(process.cwd(), "../.env")
 });
 
-// Allow requests from Next.js frontend
-app.register(cors, {
-    origin: "http://localhost:3000",
-    methods: ["GET", "HEAD", "POST", "PATCH"]
-});
-// Register shared Prisma connection
-app.register(prismaPlugin);
+const app = Fastify({ logger: true });
 
 // Test API
 app.get("/", async (request, reply) => {
-    return {
-        message: "Turfon Backend is running!"
-    };
+    return { message: "Turfon Backend is running!" };
 });
 
-// Start server
 const start = async () => {
     try {
-        // Register all feature modules
+        const jwtSecret = process.env.JWT_SECRET;
+
+        if (!jwtSecret) {
+            throw new Error("JWT_SECRET is missing from the environment");
+        }
+
+        // Allow requests from the Next.js frontend
+        await app.register(cors, {
+            origin: "http://localhost:3000",
+            credentials: true,
+            methods: ["GET", "HEAD", "POST", "PATCH", "OPTIONS"]
+        });
+
+        // Register cookie support before JWT
+        await app.register(cookie);
+
+        // Configure JWT authentication
+        await app.register(jwt, {
+            secret: jwtSecret,
+            cookie: {
+                cookieName: "turfon_token",
+                signed: false
+            }
+        });
+
+        // Register shared Prisma connection
+        await app.register(prismaPlugin);
+
+        // Register application modules
         await registerModules(app);
 
-        // Start the backend server
-        await app.listen({
-            port: 5000,
-            host: "0.0.0.0"
-        });
+        await app.listen({ port: 5000, host: "0.0.0.0" });
 
         console.log("Turfon backend running on port 5000");
     } catch (err) {

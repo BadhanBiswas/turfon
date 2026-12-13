@@ -1,5 +1,7 @@
+
 import type { FastifyInstance } from "fastify";
 
+import authRoutes from "./auth/auth.routes.js";
 import gamesRoutes from "./games/games.routes.js";
 import demoUsersRoutes from "./demo-users/demo-users.routes.js";
 import turfsRoutes from "./turfs/turfs.routes.js";
@@ -8,6 +10,11 @@ import tournamentsRoutes from "./tournaments/tournaments.routes.js";
 import registrationsRoutes from "./registrations/registrations.routes.js";
 
 const registerModules = async (app: FastifyInstance) => {
+
+    // Authentication API
+    await app.register(authRoutes, {
+        prefix: "/api/v1/auth"
+    });
 
     // Games API
     await app.register(gamesRoutes, {
@@ -19,27 +26,31 @@ const registerModules = async (app: FastifyInstance) => {
         prefix: "/demo-users"
     });
 
-    // NEW: same demo users at the /api/v1 address (used by the registration pages)
+    // Same demo users at the /api/v1 address
     await app.register(demoUsersRoutes, {
         prefix: "/api/v1/demo-users"
     });
 
-    //turfsroutes api
+    // Turfs API
     await app.register(turfsRoutes, {
-        prefix: "/api/v1/turfs",
+        prefix: "/api/v1/turfs"
     });
-    //bookingsroutes api
+
+    // Bookings API
     await app.register(bookingsRoutes, {
-        prefix: "/api/v1/bookings",
+        prefix: "/api/v1/bookings"
     });
 
     // Tournaments API
     await app.register(tournamentsRoutes, {
-        prefix: "/api/v1/tournaments",
+        prefix: "/api/v1/tournaments"
     });
+
+    // Tournament Registrations API
     await app.register(registrationsRoutes, {
-        prefix: "/api/v1/tournaments",
+        prefix: "/api/v1/tournaments"
     });
 
 };
+
 export default registerModules;
