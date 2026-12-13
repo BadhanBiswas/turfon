@@ -57,7 +57,7 @@ export const apiGet = <T,>(path: string) =>
     request<T>(path);
 
 export const apiSend = <T,>(
-    method: "POST" | "PATCH",
+    method: string,
     path: string,
     payload: unknown
 ) =>
