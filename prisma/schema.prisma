@@ -26,6 +26,7 @@ model User {
   // ADDED
   organizedTournaments Tournament[]             @relation("OrganizedTournaments")
   registrations        TournamentRegistration[]
+  payments           Payment[]
 
   @@map("users")
 }
@@ -209,4 +210,43 @@ model Booking {
   totalPayable Float
   status       String   @default("CONFIRMED")
   createdAt    DateTime @default(now())
+  payments     Payment[]
+}
+
+enum PaymentMethod {
+  BKASH
+  NAGAD
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  transactionId String        @unique
+  bookingId     String
+  userId        String?
+  provider      String        @default("TURFON_SANDBOX")
+  method        PaymentMethod
+  amount        Float
+  currency      String        @default("BDT")
+  status        PaymentStatus @default(PENDING)
+  gatewayRef    String?
+  signature     String
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId, status])
+  @@index([userId])
+  @@map("payments")
 }
