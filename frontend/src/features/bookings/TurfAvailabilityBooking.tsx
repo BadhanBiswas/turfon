@@ -293,6 +293,12 @@ export default function TurfAvailabilityBooking() {
             <span className="bg-[#00c06a] text-white font-bold px-3 py-1 rounded-full">
               SAVED TO POSTGRESQL
             </span>
+            <Link
+              href={`/payments?bookingId=${successBooking.id}`}
+              className="bg-black hover:bg-gray-800 text-white font-bold px-3.5 py-1.5 rounded-full"
+            >
+              Proceed to Payment →
+            </Link>
           </div>
         )}
 
