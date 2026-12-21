@@ -8,6 +8,8 @@ import turfsRoutes from "./turfs/turfs.routes.js";
 import bookingsRoutes from "./bookings/bookings.routes.js";
 import tournamentsRoutes from "./tournaments/tournaments.routes.js";
 import registrationsRoutes from "./registrations/registrations.routes.js";
+import mapsRoutes from "./maps/maps.routes.js";
+import paymentsRoutes from "./payments/payments.routes.js";
 
 const registerModules = async (app: FastifyInstance) => {
 
@@ -50,7 +52,15 @@ const registerModules = async (app: FastifyInstance) => {
     await app.register(registrationsRoutes, {
         prefix: "/api/v1/tournaments"
     });
+    //payments api
+    await app.register(paymentsRoutes, {
+        prefix: "/api/v1/payments",
+    });
 
+    //maps api
+    await app.register(mapsRoutes, {
+        prefix: "/api/v1/maps",
+    });
 };
 
 export default registerModules;
