@@ -571,6 +571,12 @@ export default function TurfSearchListing() {
                       </div>
 
                       <div className="flex items-center space-x-2">
+                        <Link
+                          href={`/maps?turfId=${turf.id}`}
+                          className="text-xs font-semibold text-[#008f4c] hover:underline px-2 py-1.5"
+                        >
+                          📍 Map
+                        </Link>
                         <button
                           type="button"
                           onClick={() => setDetailTurf(turf)}
