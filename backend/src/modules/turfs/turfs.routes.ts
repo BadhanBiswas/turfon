@@ -19,6 +19,12 @@ const createTurfSchema = {
       hasFloodlights: { type: "boolean" },
       hasLocker: { type: "boolean" },
       hasParking: { type: "boolean" },
+      imageUrl: { type: "string" },
+      images: {
+        type: "array",
+        items: { type: "string" },
+        maxItems: 8,
+      },
     },
   },
 };
@@ -26,8 +32,10 @@ const createTurfSchema = {
 const turfsRoutes: FastifyPluginAsync = async (app) => {
   app.get("/", (request, reply) => listTurfsController(app, request as never, reply));
   app.get("/:id", (request, reply) => getTurfByIdController(app, request as never, reply));
-  app.post("/", { schema: createTurfSchema }, (request, reply) =>
-    createTurfController(app, request as never, reply)
+  app.post(
+    "/",
+    { schema: createTurfSchema, bodyLimit: 10 * 1024 * 1024 },
+    (request, reply) => createTurfController(app, request as never, reply)
   );
 };
 

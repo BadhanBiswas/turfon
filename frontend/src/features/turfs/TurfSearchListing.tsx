@@ -18,6 +18,8 @@ interface Turf {
   hasFloodlights: boolean;
   hasLocker: boolean;
   hasParking: boolean;
+  imageUrl: string | null;
+  images?: string[];
 }
 
 function getPitchType(sport: string): "football" | "cricket" | "court" {
@@ -25,6 +27,35 @@ function getPitchType(sport: string): "football" | "cricket" | "court" {
   if (s.includes("cricket")) return "cricket";
   if (s.includes("badminton") || s.includes("tennis")) return "court";
   return "football";
+}
+
+// Compress selected image file in browser so uploads are fast and reliable
+function compressImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file"));
+      img.onload = () => {
+        const maxWidth = 1200;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 export default function TurfSearchListing() {
@@ -46,7 +77,9 @@ export default function TurfSearchListing() {
   // Add Turf Modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [compressingImages, setCompressingImages] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [newTurf, setNewTurf] = useState({
     name: "",
     location: "",
@@ -58,9 +91,6 @@ export default function TurfSearchListing() {
     hasLocker: true,
     hasParking: true,
   });
-
-  // Details Modal state
-  const [detailTurf, setDetailTurf] = useState<Turf | null>(null);
 
   const fetchTurfs = useCallback(async () => {
     setLoading(true);
@@ -114,8 +144,35 @@ export default function TurfSearchListing() {
     fetchTurfs();
   };
 
+  const handleFileSelection = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setFormError(null);
+    setCompressingImages(true);
+    try {
+      const selected = Array.from(files).slice(0, 8 - uploadedImages.length);
+      const encoded = await Promise.all(selected.map(compressImageFile));
+      setUploadedImages((prev) => [...prev, ...encoded].slice(0, 8));
+    } catch {
+      setFormError("Could not process one of the selected images.");
+    } finally {
+      setCompressingImages(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemoveImage = (index: number) => {
+    setUploadedImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const handleAddTurf = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadedImages.length === 0) {
+      setFormError("Please upload at least 1 image of the turf field.");
+      return;
+    }
+
     setSubmitting(true);
     setFormError(null);
 
@@ -133,6 +190,8 @@ export default function TurfSearchListing() {
           hasFloodlights: newTurf.hasFloodlights,
           hasLocker: newTurf.hasLocker,
           hasParking: newTurf.hasParking,
+          imageUrl: uploadedImages[0],
+          images: uploadedImages,
         }),
       });
 
@@ -143,6 +202,7 @@ export default function TurfSearchListing() {
       }
 
       setIsAddModalOpen(false);
+      setUploadedImages([]);
       setNewTurf({
         name: "",
         location: "",
@@ -202,9 +262,18 @@ export default function TurfSearchListing() {
             >
               Bookings &amp; Schedule
             </Link>
-            <span className="text-gray-600 px-3.5 py-1.5 rounded-full">
-              Tournaments
-            </span>
+            <Link
+              href="/payments"
+              className="text-gray-600 hover:text-black px-3.5 py-1.5 rounded-full transition"
+            >
+              Payments
+            </Link>
+            <Link
+              href="/maps"
+              className="text-gray-600 hover:text-black px-3.5 py-1.5 rounded-full transition"
+            >
+              Maps &amp; Directions
+            </Link>
           </nav>
 
           <div className="flex items-center space-x-3">
@@ -433,7 +502,7 @@ export default function TurfSearchListing() {
               </span>
             </div>
             <p className="text-gray-400 text-xs mt-0.5">
-              Live database records synced via Fastify API.
+              Click any turf card to view all field photos and full venue details.
             </p>
           </div>
 
@@ -479,36 +548,59 @@ export default function TurfSearchListing() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {turfs.map((turf) => {
               const pitchType = getPitchType(turf.sport);
+              const gallery =
+                turf.images && turf.images.length > 0
+                  ? turf.images
+                  : turf.imageUrl
+                  ? [turf.imageUrl]
+                  : [];
+              const coverImage = gallery[0] || null;
+
               return (
                 <div
                   key={turf.id}
                   className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
                 >
-                  <div className="relative h-44 bg-[#1b6b3e] p-3 flex flex-col justify-between overflow-hidden">
-                    {pitchType === "football" && (
-                      <div className="absolute inset-2 border-2 border-white/40 rounded flex items-center justify-between">
-                        <div className="w-8 h-16 border-r-2 border-y-2 border-white/40" />
-                        <div className="h-full w-[2px] bg-white/40 flex items-center justify-center">
-                          <div className="w-14 h-14 rounded-full border-2 border-white/40" />
-                        </div>
-                        <div className="w-8 h-16 border-l-2 border-y-2 border-white/40" />
-                      </div>
-                    )}
-
-                    {pitchType === "cricket" && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-20 h-full bg-[#c08d58] border-x border-white/30 flex flex-col justify-between py-2">
-                          <div className="w-full h-1 bg-white/80" />
-                          <div className="w-full h-1 bg-white/80" />
-                        </div>
-                      </div>
-                    )}
-
-                    {pitchType === "court" && (
-                      <div className="absolute inset-3 border-2 border-white/50 flex flex-col justify-between">
-                        <div className="w-full h-1/2 border-b-2 border-white/50" />
-                        <div className="absolute top-0 bottom-0 left-1/2 w-[2px] bg-white/50" />
-                      </div>
+                  {/* Clickable Image Header -> Opens Turf Gallery Page */}
+                  <Link
+                    href={`/turfs/${turf.id}`}
+                    className="relative h-44 bg-[#1b6b3e] p-3 flex flex-col justify-between overflow-hidden group"
+                  >
+                    {coverImage ? (
+                      <>
+                        <img
+                          src={coverImage}
+                          alt={turf.name}
+                          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
+                      </>
+                    ) : (
+                      <>
+                        {pitchType === "football" && (
+                          <div className="absolute inset-2 border-2 border-white/40 rounded flex items-center justify-between">
+                            <div className="w-8 h-16 border-r-2 border-y-2 border-white/40" />
+                            <div className="h-full w-[2px] bg-white/40 flex items-center justify-center">
+                              <div className="w-14 h-14 rounded-full border-2 border-white/40" />
+                            </div>
+                            <div className="w-8 h-16 border-l-2 border-y-2 border-white/40" />
+                          </div>
+                        )}
+                        {pitchType === "cricket" && (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="w-20 h-full bg-[#c08d58] border-x border-white/30 flex flex-col justify-between py-2">
+                              <div className="w-full h-1 bg-white/80" />
+                              <div className="w-full h-1 bg-white/80" />
+                            </div>
+                          </div>
+                        )}
+                        {pitchType === "court" && (
+                          <div className="absolute inset-3 border-2 border-white/50 flex flex-col justify-between">
+                            <div className="w-full h-1/2 border-b-2 border-white/50" />
+                            <div className="absolute top-0 bottom-0 left-1/2 w-[2px] bg-white/50" />
+                          </div>
+                        )}
+                      </>
                     )}
 
                     <div className="relative z-10 flex items-center justify-between">
@@ -526,14 +618,23 @@ export default function TurfSearchListing() {
                       </span>
                     </div>
 
-                    <div className="relative z-10" />
-                  </div>
+                    <div className="relative z-10 flex justify-end">
+                      {gallery.length > 1 && (
+                        <span className="bg-black/75 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                          📷 {gallery.length} photos
+                        </span>
+                      )}
+                    </div>
+                  </Link>
 
                   <div className="p-4 flex-1 flex flex-col justify-between">
                     <div>
-                      <h3 className="text-base font-extrabold text-[#11241b]">
+                      <Link
+                        href={`/turfs/${turf.id}`}
+                        className="text-base font-extrabold text-[#11241b] hover:text-[#008f4c] transition"
+                      >
                         {turf.name}
-                      </h3>
+                      </Link>
                       <p className="text-[11px] text-gray-400 mt-0.5">
                         {turf.location}
                         {turf.fieldSize ? ` • ${turf.fieldSize}` : ""}
@@ -577,13 +678,12 @@ export default function TurfSearchListing() {
                         >
                           📍 Map
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => setDetailTurf(turf)}
+                        <Link
+                          href={`/turfs/${turf.id}`}
                           className="text-xs font-semibold text-gray-700 hover:text-black px-3 py-1.5 border border-gray-200 rounded-lg hover:bg-gray-50 transition"
                         >
                           Details
-                        </button>
+                        </Link>
                         <Link
                           href={`/bookings?turfId=${turf.id}`}
                           className="text-xs font-bold bg-black hover:bg-gray-800 text-white px-3.5 py-1.5 rounded-lg transition shadow-sm"
@@ -600,10 +700,10 @@ export default function TurfSearchListing() {
         )}
       </main>
 
-      {/* ADD TURF MODAL */}
+      {/* ADD TURF MODAL WITH MULTI-IMAGE UPLOAD */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 my-8">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-base font-extrabold text-gray-900">
                 Add Real Turf Record
@@ -623,6 +723,59 @@ export default function TurfSearchListing() {
             )}
 
             <form onSubmit={handleAddTurf} className="space-y-3">
+              {/* Image Upload Box */}
+              <div>
+                <label className="text-xs font-bold text-gray-700">
+                  Turf Photos (Upload 1 or more images)
+                </label>
+                <label className="mt-1 flex flex-col items-center justify-center border-2 border-dashed border-[#9be3bd] bg-[#f4fbf7] hover:bg-[#eaf8f0] rounded-2xl p-4 cursor-pointer transition">
+                  <span className="text-xs font-bold text-[#008f4c]">
+                    {compressingImages
+                      ? "Processing images..."
+                      : "+ Choose Field Images (JPG, PNG, WEBP)"}
+                  </span>
+                  <span className="text-[10px] text-gray-400 mt-0.5">
+                    First image becomes the cover photo on the grid (max 8 photos)
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleFileSelection}
+                    className="hidden"
+                  />
+                </label>
+
+                {uploadedImages.length > 0 && (
+                  <div className="grid grid-cols-4 gap-2 mt-2.5">
+                    {uploadedImages.map((src, idx) => (
+                      <div
+                        key={idx}
+                        className="relative h-16 rounded-xl overflow-hidden border border-gray-200"
+                      >
+                        <img
+                          src={src}
+                          alt={`Upload ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        {idx === 0 && (
+                          <span className="absolute bottom-0.5 left-0.5 bg-[#00c06a] text-white text-[8px] font-bold px-1.5 py-0.5 rounded">
+                            Cover
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveImage(idx)}
+                          className="absolute top-0.5 right-0.5 bg-black/75 text-white w-4 h-4 rounded-full text-[9px] flex items-center justify-center"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="text-xs font-bold text-gray-700">Turf Name</label>
                 <input
@@ -755,75 +908,13 @@ export default function TurfSearchListing() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || compressingImages}
                   className="px-5 py-2 text-xs font-bold bg-[#00c06a] hover:bg-[#00ab5e] disabled:bg-gray-300 text-white rounded-xl shadow-sm"
                 >
                   {submitting ? "Saving..." : "Save Turf Record"}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* DETAILS MODAL */}
-      {detailTurf && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
-            <div className="flex justify-between items-start mb-3">
-              <div>
-                <h3 className="text-lg font-extrabold text-gray-900">
-                  {detailTurf.name}
-                </h3>
-                <p className="text-xs text-gray-500">{detailTurf.location}</p>
-              </div>
-              <button
-                onClick={() => setDetailTurf(null)}
-                className="text-gray-400 hover:text-black font-bold text-lg"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-2 text-xs text-gray-700 bg-[#f4fbf7] border border-[#cdeedd] rounded-2xl p-4">
-              <p>
-                <strong>Sport:</strong> {detailTurf.sport}
-              </p>
-              <p>
-                <strong>Surface:</strong> {detailTurf.surface || "Standard Synthetic"}
-              </p>
-              <p>
-                <strong>Field Size:</strong> {detailTurf.fieldSize || "7v7"}
-              </p>
-              <p>
-                <strong>Rate:</strong> ৳{detailTurf.pricePerHour.toLocaleString()} / hour
-              </p>
-              <p>
-                <strong>Amenities:</strong>{" "}
-                {[
-                  detailTurf.hasFloodlights && "Floodlights",
-                  detailTurf.hasLocker && "Shower / Locker",
-                  detailTurf.hasParking && "Free Parking",
-                ]
-                  .filter(Boolean)
-                  .join(", ") || "Basic"}
-              </p>
-            </div>
-
-            <div className="flex justify-end space-x-2 mt-4">
-              <button
-                onClick={() => setDetailTurf(null)}
-                className="px-4 py-2 text-xs font-semibold text-gray-500 hover:text-gray-800"
-              >
-                Close
-              </button>
-              <Link
-                href={`/bookings?turfId=${detailTurf.id}`}
-                className="px-5 py-2 text-xs font-bold bg-black hover:bg-gray-800 text-white rounded-xl"
-              >
-                Book Slot →
-              </Link>
-            </div>
           </div>
         </div>
       )}
