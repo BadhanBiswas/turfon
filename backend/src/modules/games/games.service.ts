@@ -2,32 +2,43 @@
 import type { FastifyInstance } from "fastify";
 
 interface CreateGameInput {
-    hostId?: string;
     turfId?: string;
     location?: string;
     startsAt?: string;
     endsAt?: string;
+    sport?: string;
     skillLevel?: string;
     maxPlayers?: number;
     positionsNeeded?: string;
     totalPrice?: number;
 }
 
+interface GameFilters {
+    sport?: string;
+    date?: string;
+    startTime?: string;
+    endTime?: string;
+    page?: string;
+    limit?: string;
+}
+
 export const createGame = async (
     app: FastifyInstance,
+    userId: string,
     input: CreateGameInput
 ) => {
     const startsAt = input.startsAt ? new Date(input.startsAt) : null;
     const endsAt = input.endsAt ? new Date(input.endsAt) : null;
     const maxPlayers = Number(input.maxPlayers);
     const totalPrice = Number(input.totalPrice);
+    const sport = input.sport || "Football";
 
     if (
-        //!input.hostId ||
         !input.location?.trim() ||
         !startsAt ||
         !endsAt ||
         !input.skillLevel?.trim() ||
+        !["Football", "Futsal"].includes(sport) ||
         !Number.isInteger(maxPlayers) ||
         maxPlayers < 1 ||
         !Number.isInteger(totalPrice) ||
@@ -39,27 +50,29 @@ export const createGame = async (
         throw new Error("INVALID_GAME");
     }
 
-    const host = await app.prisma.user.upsert({
-    where: { email: "badhan@turfon.demo" },
-    update: {},
-    create: {
-        name: "Mishtiano Ronaldo",
-        email: "badhan@turfon.demo"
+    const host = await app.prisma.user.findUnique({
+        where: { id: userId }
+    });
+
+    if (!host) {
+        throw new Error("HOST_NOT_FOUND");
     }
-});
-    if (!host) throw new Error("HOST_NOT_FOUND");
 
     if (input.turfId) {
         const turf = await app.prisma.turf.findUnique({
             where: { id: input.turfId }
         });
-        if (!turf) throw new Error("TURF_NOT_FOUND");
+
+        if (!turf) {
+            throw new Error("TURF_NOT_FOUND");
+        }
     }
 
     const game = await app.prisma.game.create({
         data: {
-            hostId: host.id,
+            hostId: userId,
             location: input.location.trim(),
+            sport,
             startsAt,
             endsAt,
             skillLevel: input.skillLevel.trim(),
@@ -78,7 +91,7 @@ export const createGame = async (
     await app.prisma.gameParticipant.create({
         data: {
             gameId: game.id,
-            userId: host.id
+            userId
         }
     });
 
@@ -92,6 +105,7 @@ export const createGame = async (
         maxPlayers: game.maxPlayers,
         positionsNeeded: game.positionsNeeded,
         location: game.location,
+        sport: game.sport,
         dateTime: game.startsAt.toISOString(),
         endsAt: game.endsAt.toISOString(),
         level: game.skillLevel,
@@ -99,37 +113,96 @@ export const createGame = async (
     };
 };
 
-// Get all available games
-export const getAllGames = async (app: FastifyInstance) => {
-    const games = await app.prisma.game.findMany({
-        include: {
-            host: true,
-            _count: {
-                select: {
-                    participants: true
-                }
-            }
-        },
-        orderBy: {
-            startsAt: "asc"
-        }
-    });
+// Get games with filters and pagination
+export const getAllGames = async (
+    app: FastifyInstance,
+    filters: GameFilters = {}
+) => {
+    const page = Math.max(1, Number(filters.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(filters.limit) || 9));
 
-    return games.map((game) => ({
-        id: game.id,
-        hostName: game.host.name,
-        hostImage: game.host.image,
-        joinedPlayers: game._count.participants,
-        maxPlayers: game.maxPlayers,
-        positionsNeeded: game.positionsNeeded,
-        location: game.location,
-        dateTime: game.startsAt.toISOString(),
-        endsAt: game.endsAt.toISOString(),
-        level: game.skillLevel,
-        price: game._count.participants > 0
-            ? Math.ceil(game.totalPrice / game._count.participants)
-            : game.totalPrice
-    }));
+    const where: any = {};
+
+    if (filters.sport && ["Football", "Futsal"].includes(filters.sport)) {
+        where.sport = filters.sport;
+    }
+
+    // Build the selected date and time range in Bangladesh time.
+    if (filters.date) {
+        const startTime = filters.startTime || "00:00";
+        const endTime = filters.endTime || "23:59";
+
+        const validTime = (time: string) => {
+            const match = /^([01]\d|2[0-3]):([0-5]\d)$/.test(time);
+            return match;
+        };
+
+        if (validTime(startTime) && validTime(endTime)) {
+            const startDate = new Date(
+                `${filters.date}T${startTime}:00+06:00`
+            );
+
+            const endDate = new Date(
+                `${filters.date}T${endTime}:59.999+06:00`
+            );
+
+            if (
+                !Number.isNaN(startDate.getTime()) &&
+                !Number.isNaN(endDate.getTime()) &&
+                endDate >= startDate
+            ) {
+                where.startsAt = {
+                    gte: startDate,
+                    lte: endDate
+                };
+            }
+        }
+    }
+
+    const [games, total] = await Promise.all([
+        app.prisma.game.findMany({
+            where,
+            include: {
+                host: true,
+                _count: {
+                    select: {
+                        participants: true
+                    }
+                }
+            },
+            orderBy: {
+                startsAt: "asc"
+            },
+            skip: (page - 1) * limit,
+            take: limit
+        }),
+        app.prisma.game.count({ where })
+    ]);
+
+    return {
+        games: games.map((game) => ({
+            id: game.id,
+            hostName: game.host.name,
+            hostImage: game.host.image,
+            joinedPlayers: game._count.participants,
+            maxPlayers: game.maxPlayers,
+            positionsNeeded: game.positionsNeeded,
+            location: game.location,
+            sport: game.sport,
+            dateTime: game.startsAt.toISOString(),
+            endsAt: game.endsAt.toISOString(),
+            level: game.skillLevel,
+            price: game._count.participants > 0
+                ? Math.ceil(game.totalPrice / game._count.participants)
+                : game.totalPrice
+        })),
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit)
+        }
+    };
 };
 
 // Join an existing game

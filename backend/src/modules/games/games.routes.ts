@@ -8,16 +8,25 @@ import {
 
 const gamesRoutes = async (app: FastifyInstance) => {
 
-    // Get all games
-    app.get("/", async (request, reply) => {
+    // Get all games (public)
+    app.get<{
+        Querystring: {
+            sport?: string;
+            date?: string;
+            startTime?: string;
+            endTime?: string;
+            page?: string;
+            limit?: string;
+        };
+    }>("/", async (request, reply) => {
         return getGamesController(app, request, reply);
     });
 
-    // Create a game
+    // Create a game (login required)
     app.post<{
         Body: {
-            hostId?: string;
             turfId?: string;
+            sport?: string;
             location?: string;
             startsAt?: string;
             endsAt?: string;
@@ -26,17 +35,36 @@ const gamesRoutes = async (app: FastifyInstance) => {
             positionsNeeded?: string;
             totalPrice?: number;
         };
-    }>("/", async (request, reply) => {
+    }>("/", {
+        preHandler: async (request, reply) => {
+            try {
+                await request.jwtVerify();
+            } catch {
+                return reply.status(401).send({
+                    error: "You must be logged in to create a game"
+                });
+            }
+        }
+    }, async (request, reply) => {
         return createGameController(app, request, reply);
     });
 
-    // Join a game
+    // Join a game (login required)
     app.post<{
         Body: {
             gameId?: string;
-            userId?: string;
         };
-    }>("/join", async (request, reply) => {
+    }>("/join", {
+        preHandler: async (request, reply) => {
+            try {
+                await request.jwtVerify();
+            } catch {
+                return reply.status(401).send({
+                    error: "You must be logged in to join a game"
+                });
+            }
+        }
+    }, async (request, reply) => {
         return joinGameController(app, request, reply);
     });
 
