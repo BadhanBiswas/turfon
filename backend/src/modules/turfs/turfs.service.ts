@@ -23,6 +23,8 @@ export interface CreateTurfInput {
   hasFloodlights?: boolean;
   hasLocker?: boolean;
   hasParking?: boolean;
+  imageUrl?: string;
+  images?: string[];
 }
 
 export const getAllTurfs = async (
@@ -69,6 +71,13 @@ export const createTurf = async (
   app: FastifyInstance,
   data: CreateTurfInput
 ) => {
+  const cleanImages = Array.isArray(data.images)
+    ? data.images.filter((img) => typeof img === "string" && img.trim().length > 0)
+    : [];
+
+  const coverImage =
+    data.imageUrl?.trim() || (cleanImages.length > 0 ? cleanImages[0] : null);
+
   return app.prisma.turf.create({
     data: {
       name: data.name.trim(),
@@ -82,6 +91,8 @@ export const createTurf = async (
       hasFloodlights: Boolean(data.hasFloodlights),
       hasLocker: Boolean(data.hasLocker),
       hasParking: Boolean(data.hasParking),
+      imageUrl: coverImage,
+      images: cleanImages.length > 0 ? cleanImages : coverImage ? [coverImage] : [],
     },
   });
 };

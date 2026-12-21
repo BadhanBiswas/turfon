@@ -192,6 +192,7 @@ model Turf {
   hasLocker      Boolean   @default(false)
   hasParking     Boolean   @default(false)
   imageUrl       String?
+  images         String[]  @default([])
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   bookings       Booking[]
