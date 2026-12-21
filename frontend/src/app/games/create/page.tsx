@@ -2,6 +2,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface Turf {
   id: string;
@@ -11,15 +13,12 @@ interface Turf {
   pricePerHour: number;
 }
 
-interface DemoUser {
-  id: string;
-  name: string;
-  email: string;
-}
-
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function CreateGamePage() {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
+
   const [gameMode, setGameMode] = useState<"matchmaking" | "challenge">(
     "matchmaking"
   );
@@ -39,18 +38,26 @@ export default function CreateGamePage() {
   const [positionsNeeded, setPositionsNeeded] = useState("Any position");
   const [maxPlayers, setMaxPlayers] = useState("12");
   const [totalPrice, setTotalPrice] = useState("600");
-  const [hostId, setHostId] = useState("");
-  const [demoUsers, setDemoUsers] = useState<DemoUser[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  // Fetch registered turfs from the backend
+  // Require login
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace("/login");
+    }
+  }, [authLoading, user, router]);
+
+  // Fetch registered turfs
   useEffect(() => {
     const fetchTurfs = async () => {
       try {
-        const response = await fetch(`${API_URL}/api/v1/turfs`);
+        const response = await fetch(`${API_URL}/api/v1/turfs`, {
+          credentials: "include",
+        });
+
         const result = await response.json();
 
         if (!response.ok || !result.success || !Array.isArray(result.data)) {
@@ -68,26 +75,6 @@ export default function CreateGamePage() {
     };
 
     fetchTurfs();
-  }, []);
-
-  useEffect(() => {
-    const fetchDemoUsers = async () => {
-      try {
-        const response = await fetch(`${API_URL}/demo-users`);
-        const users = await response.json();
-
-        if (!response.ok || !Array.isArray(users)) {
-          throw new Error("Failed to load demo hosts.");
-        }
-
-        setDemoUsers(users);
-        if (users.length > 0) setHostId(users[0].id);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not load demo hosts.");
-      }
-    };
-
-    fetchDemoUsers();
   }, []);
 
   // Get today's date using local time
@@ -111,6 +98,11 @@ export default function CreateGamePage() {
 
     setError("");
     setMessage("");
+
+    if (!user) {
+      router.push("/login");
+      return;
+    }
 
     if (
       !sport ||
@@ -145,12 +137,8 @@ export default function CreateGamePage() {
       return;
     }
 
-    //if (!hostId) {
-      //setError("Please select a host.");
-      //return;
-    //}
-
     const selectedTurf = turfs.find((item) => item.id === turf);
+
     if (!selectedTurf) {
       setError("Please choose a valid registered turf.");
       return;
@@ -161,10 +149,13 @@ export default function CreateGamePage() {
     try {
       const response = await fetch(`${API_URL}/games`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
-          hostId,
           turfId: selectedTurf.id,
+          sport: sport,
           location: `${selectedTurf.name}, ${selectedTurf.location}`,
           startsAt: new Date(`${date}T${startTime}:00`).toISOString(),
           endsAt: new Date(`${date}T${endTime}:00`).toISOString(),
@@ -176,17 +167,29 @@ export default function CreateGamePage() {
       });
 
       const result = await response.json();
+
       if (!response.ok) {
         throw new Error(result.error || "Could not create the game.");
       }
 
       setMessage("Game created successfully.");
+      router.push("/games");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the game.");
+      setError(
+        err instanceof Error ? err.message : "Could not create the game."
+      );
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (authLoading || !user) {
+    return (
+      <main className="min-h-screen flex items-center justify-center">
+        <p className="text-gray-500">Checking login...</p>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-[#f5f6f4] px-5 py-12">
@@ -197,6 +200,10 @@ export default function CreateGamePage() {
 
         <p className="mb-8 text-gray-500">
           Set up a game and invite other players to join.
+        </p>
+
+        <p className="mb-5 text-sm text-gray-500">
+          Game host: <span className="font-semibold text-gray-900">{user.name}</span>
         </p>
 
         <form
@@ -448,9 +455,10 @@ export default function CreateGamePage() {
 
           <button
             type="submit"
-            className="mt-6 w-full rounded-xl bg-[#202020] px-6 py-4 font-semibold text-[#55DC2E] transition hover:bg-black"
+            disabled={submitting}
+            className="mt-6 w-full rounded-xl bg-[#202020] px-6 py-4 font-semibold text-[#55DC2E] transition hover:bg-black disabled:opacity-50"
           >
-            Create Game
+            {submitting ? "Creating Game..." : "Create Game"}
           </button>
         </form>
       </div>
