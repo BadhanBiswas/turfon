@@ -52,9 +52,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }, []);
 
+    useEffect(() => {
+        refreshUser();
+    }, [refreshUser]);
+
     const logout = async () => {
-        await authSend("/api/v1/auth/logout");
-        setUser(null);
+        try {
+            await authSend("/api/v1/auth/logout");
+        } finally {
+            setUser(null);
+        }
     };
 
     const value = useMemo(

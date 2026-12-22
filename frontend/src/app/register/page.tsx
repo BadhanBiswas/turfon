@@ -5,9 +5,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { authSend } from "@/lib/api";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function RegisterPage() {
     const router = useRouter();
+    const { refreshUser } = useAuth();
 
     const [name, setName] = useState("");
     const [phone, setPhone] = useState("");
@@ -18,9 +20,9 @@ export default function RegisterPage() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
 
-   const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
+    const handleRegister = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setError("");
 
         if (password !== confirmPassword) {
             setError("Passwords do not match.");
@@ -42,6 +44,7 @@ export default function RegisterPage() {
                 password,
             });
 
+            await refreshUser();
             router.push("/");
         } catch (err) {
             setError(

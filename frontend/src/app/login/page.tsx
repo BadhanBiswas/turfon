@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useAuth } from "@/contexts/AuthContext";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +9,7 @@ import { authSend } from "@/lib/api";
 
 export default function LoginPage() {
     const router = useRouter();
+    const { refreshUser } = useAuth();
 
     const [identifier, setIdentifier] = useState("");
     const [password, setPassword] = useState("");
@@ -27,6 +29,7 @@ export default function LoginPage() {
                 password,
             });
 
+            await refreshUser();
             router.push("/");
         } catch (err) {
             setError(
