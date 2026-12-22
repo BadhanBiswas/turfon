@@ -1,4 +1,7 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { ManageButton } from "@/components/tournaments/manage-button";
+import { NavButtons } from "@/components/tournaments/nav-buttons";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
 import { TournamentFilters } from "@/components/tournaments/tournament-filters";
 import { getTournaments } from "@/lib/data/tournaments";
@@ -18,11 +21,14 @@ export default async function TournamentsPage({
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight">Discover tournaments</h1>
-        <p className="text-muted-foreground">
-          Find a tournament by location, date, format and registration status.
-        </p>
+      <header className="space-y-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Discover tournaments</h1>
+          <p className="text-muted-foreground">
+            Find a tournament by location, date, format and registration status.
+          </p>
+        </div>
+        <NavButtons />
       </header>
 
       <Suspense>
@@ -38,9 +44,18 @@ export default async function TournamentsPage({
           <p className="text-sm text-muted-foreground">
             {tournaments.length} tournament{tournaments.length === 1 ? "" : "s"} found
           </p>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {tournaments.map((t) => (
-              <TournamentCard key={t.id} tournament={t} />
+              <div key={t.id} className="flex flex-col gap-2">
+                <TournamentCard tournament={t} />
+                <Link
+                  href={`/tournaments/${t.id}/fixtures`}
+                  className="block rounded-md border px-4 py-2 text-center text-sm font-medium"
+                >
+                  Fixtures
+                </Link>
+                <ManageButton tournamentId={t.id} organizerId={t.organizerId} />
+              </div>
             ))}
           </div>
         </>
