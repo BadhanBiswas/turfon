@@ -69,7 +69,7 @@ export const apiSend = <T,>(
         body: JSON.stringify(payload),
     });
 
-// New authentication APIs: use JWT cookies, not demo headers
+// Authentication APIs: use JWT cookies, not demo headers
 export const authSend = <T,>(
     path: string,
     payload?: unknown
@@ -87,3 +87,39 @@ export const authSend = <T,>(
 
 export const authGet = <T,>(path: string) =>
     request<T>(path, {}, false);
+
+export const authPut = <T,>(
+    path: string,
+    payload: unknown
+) =>
+    request<T>(
+        path,
+        {
+            method: "PUT",
+            body: JSON.stringify(payload),
+        },
+        false
+    );
+
+// Upload files using JWT authentication
+export const authUpload = async <T,>(
+    path: string,
+    payload: FormData
+): Promise<T> => {
+    const res = await fetch(`${API_URL}${path}`, {
+        method: "POST",
+        body: payload,
+        cache: "no-store",
+        credentials: "include",
+    });
+
+    const body = await res.json();
+
+    if (!res.ok || body?.success === false) {
+        throw new Error(
+            body?.error || body?.message || "Upload failed"
+        );
+    }
+
+    return body as T;
+};

@@ -67,6 +67,12 @@ export default function AuthNavbar() {
                             <span className="hidden sm:block text-sm font-semibold text-gray-800">
                                 {user.name}
                             </span>
+                            <Link
+                                href="/player-profile"
+                                className="text-sm font-semibold text-green-600 hover:text-green-700"
+                            >
+                                My Profile
+                            </Link>
                             <button
                                 onClick={handleLogout}
                                 className="text-sm font-semibold text-red-600 hover:text-red-700"

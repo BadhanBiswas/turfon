@@ -24,11 +24,35 @@ model User {
   gameParticipations GameParticipant[]
 
   // ADDED
-  organizedTournaments Tournament[]             @relation("OrganizedTournaments")
-  registrations        TournamentRegistration[]
-  payments             Payment[]
+  // Tournament relationships
+  organizedTournaments    Tournament[] @relation("OrganizedTournaments")
+  registrations           TournamentRegistration[]
+  payments                Payment[]
 
+  // Player Profile relationship
+  playerProfile PlayerProfile?
+
+  // Game Invitation relationships
+  sentGameInvitations     GameInvitation[] @relation("SentGameInvitations")
+  receivedGameInvitations GameInvitation[] @relation("ReceivedGameInvitations")
   @@map("users")
+}
+
+model PlayerProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  ageRange       String
+  preferredSport String
+  positions      String[]
+  skillLevel     String
+  isAvailable    Boolean  @default(false)
+  isPublished    Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("player_profiles")
 }
 
 model Role {
@@ -103,6 +127,7 @@ model Game {
 
   host         User              @relation(fields: [hostId], references: [id])
   participants GameParticipant[]
+  invitations  GameInvitation[]
 
   @@index([hostId])
   @@map("games")
@@ -277,4 +302,23 @@ model Payment {
   @@index([bookingId, status])
   @@index([userId])
   @@map("payments")
+}
+
+model GameInvitation {
+  id         String   @id @default(cuid())
+  gameId     String
+  senderId   String
+  receiverId String
+  status     String   @default("PENDING")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  game     Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  sender   User @relation("SentGameInvitations", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("ReceivedGameInvitations", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, receiverId])
+  @@index([senderId])
+  @@index([receiverId, status])
+  @@map("game_invitations")
 }

@@ -133,8 +133,7 @@ export const getAllGames = async (
         const endTime = filters.endTime || "23:59";
 
         const validTime = (time: string) => {
-            const match = /^([01]\d|2[0-3]):([0-5]\d)$/.test(time);
-            return match;
+            return /^([01]\d|2[0-3]):([0-5]\d)$/.test(time);
         };
 
         if (validTime(startTime) && validTime(endTime)) {
@@ -274,4 +273,245 @@ export const joinGame = async (
             updatedGame.totalPrice / updatedGame._count.participants
         )
     };
+};
+
+// Get my upcoming games for player invitations
+export const getMyHostedGames = async (
+    app: FastifyInstance,
+    userId: string
+) => {
+    const games = await app.prisma.game.findMany({
+        where: {
+            hostId: userId,
+            startsAt: {
+                gt: new Date()
+            }
+        },
+        include: {
+            _count: {
+                select: {
+                    participants: true
+                }
+            }
+        },
+        orderBy: {
+            startsAt: "asc"
+        }
+    });
+
+    return games
+        .filter((game) => game._count.participants < game.maxPlayers)
+        .map((game) => ({
+            id: game.id,
+            sport: game.sport,
+            location: game.location,
+            startsAt: game.startsAt.toISOString(),
+            endsAt: game.endsAt.toISOString(),
+            joinedPlayers: game._count.participants,
+            maxPlayers: game.maxPlayers
+        }));
+};
+
+// Send a game invitation
+export const sendGameInvitation = async (
+    app: FastifyInstance,
+    senderId: string,
+    gameId: string,
+    receiverId: string
+) => {
+    if (!gameId || !receiverId) {
+        throw new Error("INVALID_INVITATION");
+    }
+
+    if (senderId === receiverId) {
+        throw new Error("CANNOT_INVITE_SELF");
+    }
+
+    const game = await app.prisma.game.findUnique({
+        where: { id: gameId },
+        include: {
+            _count: {
+                select: {
+                    participants: true
+                }
+            }
+        }
+    });
+
+    if (!game) {
+        throw new Error("GAME_NOT_FOUND");
+    }
+
+    if (game.hostId !== senderId) {
+        throw new Error("NOT_GAME_HOST");
+    }
+
+    if (game.startsAt <= new Date()) {
+        throw new Error("GAME_ALREADY_STARTED");
+    }
+
+    if (game._count.participants >= game.maxPlayers) {
+        throw new Error("GAME_FULL");
+    }
+
+    const receiverProfile = await app.prisma.playerProfile.findUnique({
+        where: {
+            userId: receiverId
+        }
+    });
+
+    if (!receiverProfile || !receiverProfile.isPublished) {
+        throw new Error("PLAYER_PROFILE_NOT_FOUND");
+    }
+
+    if (!receiverProfile.isAvailable) {
+        throw new Error("PLAYER_UNAVAILABLE");
+    }
+
+    const existingParticipant =
+        await app.prisma.gameParticipant.findUnique({
+            where: {
+                gameId_userId: {
+                    gameId,
+                    userId: receiverId
+                }
+            }
+        });
+
+    if (existingParticipant) {
+        throw new Error("ALREADY_JOINED");
+    }
+
+    const existingInvitation =
+        await app.prisma.gameInvitation.findUnique({
+            where: {
+                gameId_receiverId: {
+                    gameId,
+                    receiverId
+                }
+            }
+        });
+
+    if (existingInvitation) {
+        throw new Error("INVITATION_ALREADY_EXISTS");
+    }
+
+    return app.prisma.gameInvitation.create({
+        data: {
+            gameId,
+            senderId,
+            receiverId
+        }
+    });
+};
+
+// Get invitations received by a player
+export const getReceivedGameInvitations = async (
+    app: FastifyInstance,
+    userId: string
+) => {
+    return app.prisma.gameInvitation.findMany({
+        where: {
+            receiverId: userId
+        },
+        include: {
+            sender: {
+                select: {
+                    id: true,
+                    name: true,
+                    image: true
+                }
+            },
+            game: {
+                select: {
+                    id: true,
+                    sport: true,
+                    location: true,
+                    startsAt: true,
+                    endsAt: true,
+                    skillLevel: true
+                }
+            }
+        },
+        orderBy: {
+            createdAt: "desc"
+        }
+    });
+};
+
+// Accept or reject a received invitation
+export const respondToGameInvitation = async (
+    app: FastifyInstance,
+    userId: string,
+    invitationId: string,
+    status: "ACCEPTED" | "REJECTED"
+) => {
+    if (!["ACCEPTED", "REJECTED"].includes(status)) {
+        throw new Error("INVALID_INVITATION_RESPONSE");
+    }
+
+    const invitation = await app.prisma.gameInvitation.findUnique({
+        where: {
+            id: invitationId
+        },
+        include: {
+            game: {
+                include: {
+                    _count: {
+                        select: {
+                            participants: true
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    if (!invitation) {
+        throw new Error("INVITATION_NOT_FOUND");
+    }
+
+    if (invitation.receiverId !== userId) {
+        throw new Error("NOT_INVITATION_RECIPIENT");
+    }
+
+    if (invitation.status !== "PENDING") {
+        throw new Error("INVITATION_ALREADY_RESPONDED");
+    }
+
+    if (status === "ACCEPTED") {
+        if (invitation.game.startsAt <= new Date()) {
+            throw new Error("GAME_ALREADY_STARTED");
+        }
+
+        if (
+            invitation.game._count.participants >=
+            invitation.game.maxPlayers
+        ) {
+            throw new Error("GAME_FULL");
+        }
+
+        const existingParticipant =
+            await app.prisma.gameParticipant.findUnique({
+                where: {
+                    gameId_userId: {
+                        gameId: invitation.gameId,
+                        userId
+                    }
+                }
+            });
+
+        if (existingParticipant) {
+            throw new Error("ALREADY_JOINED");
+        }
+    }
+
+    return app.prisma.gameInvitation.update({
+        where: {
+            id: invitationId
+        },
+        data: {
+            status
+        }
+    });
 };
