@@ -1,4 +1,3 @@
-
 import type { FastifyInstance } from "fastify";
 import playerProfilesRoutes from "./player-profiles/player-profiles.routes.js";
 import authRoutes from "./auth/auth.routes.js";
@@ -8,6 +7,8 @@ import turfsRoutes from "./turfs/turfs.routes.js";
 import bookingsRoutes from "./bookings/bookings.routes.js";
 import tournamentsRoutes from "./tournaments/tournaments.routes.js";
 import registrationsRoutes from "./registrations/registrations.routes.js";
+import teamsRoutes from "./teams/teams.routes.js";
+import fixturesRoutes from "./fixtures/fixtures.routes.js";
 import mapsRoutes from "./maps/maps.routes.js";
 import paymentsRoutes from "./payments/payments.routes.js";
 
@@ -55,6 +56,17 @@ const registerModules = async (app: FastifyInstance) => {
     await app.register(registrationsRoutes, {
         prefix: "/api/v1/tournaments"
     });
+
+    // Teams API
+    await app.register(teamsRoutes, {
+        prefix: "/api/v1/teams"
+    });
+
+    // Fixtures API
+    await app.register(fixturesRoutes, {
+        prefix: "/api/v1/tournaments"
+    });
+
     //payments api
     await app.register(paymentsRoutes, {
         prefix: "/api/v1/payments",

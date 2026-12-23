@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import DemoUserPicker from "@/components/DemoUserPicker";
 import { apiGet, apiSend } from "@/lib/api";
 import { formatDate, REGISTRATION_LABEL, type RegistrationStatus, type TournamentSummary } from "@/features/registrations/types";
 
@@ -26,7 +25,6 @@ const FILTERS: { value: "" | RegistrationStatus; label: string }[] = [
 
 export default function ManageRegistrationsPage() {
   const { id } = useParams<{ id: string }>();
-  const [userId, setUserId] = useState("");
   const [tournament, setTournament] = useState<TournamentSummary | null>(null);
   const [filter, setFilter] = useState<"" | RegistrationStatus>("PENDING");
   const [list, setList] = useState<RegistrationList | null>(null);
@@ -47,8 +45,8 @@ export default function ManageRegistrationsPage() {
   }, [id, filter]);
 
   useEffect(() => {
-    if (userId) load();
-  }, [userId, load]);
+    load();
+  }, [load]);
 
   const decide = async (registrationId: string, status: "APPROVED" | "REJECTED") => {
     try {
@@ -62,15 +60,16 @@ export default function ManageRegistrationsPage() {
   return (
     <main className="mx-auto max-w-4xl p-6">
       <Link href="/tournaments" className="text-sm text-blue-700">← Back to tournaments</Link>
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Manage registrations</h1>
-          {tournament && <p className="mt-1 text-neutral-700">{tournament.name} · Starts {formatDate(tournament.startDate)}</p>}
-        </div>
-        <DemoUserPicker onChange={setUserId} />
+      <div className="mt-4">
+        <h1 className="text-3xl font-bold">Manage registrations</h1>
+        {tournament && <p className="mt-1 text-neutral-700">{tournament.name} · Starts {formatDate(tournament.startDate)}</p>}
       </div>
 
-      {error && <p className="mt-4 text-red-600">{error}</p>}
+      {error && (
+        <p className="mt-4 text-red-600">
+          {error} <Link href="/login" className="underline">Log in as the organizer</Link>
+        </p>
+      )}
 
       {list && (
         <>

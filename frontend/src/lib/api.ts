@@ -30,9 +30,12 @@ async function request<T>(
 
     const body = await res.json();
 
-    if (!res.ok) {
+        if (!res.ok) {
+        const e = body?.error;
         throw new Error(
-            body?.error || body?.message || "Request failed"
+            (typeof e === "string" ? e : e?.message) ||
+            body?.message ||
+            "Request failed"
         );
     }
 

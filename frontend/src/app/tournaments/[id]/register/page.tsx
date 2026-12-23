@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import DemoUserPicker from "@/components/DemoUserPicker";
 import { apiGet, apiSend } from "@/lib/api";
 import { formatDate, REGISTRATION_LABEL, type RegistrationStatus, type TournamentSummary } from "@/features/registrations/types";
 
@@ -11,7 +10,6 @@ type MyTeam = { id: string; name: string; registration: { id: string; status: Re
 
 export default function RegisterTeamPage() {
   const { id } = useParams<{ id: string }>();
-  const [userId, setUserId] = useState("");
   const [tournament, setTournament] = useState<TournamentSummary | null>(null);
   const [teams, setTeams] = useState<MyTeam[] | null>(null);
   const [teamId, setTeamId] = useState("");
@@ -33,10 +31,11 @@ export default function RegisterTeamPage() {
   }, [id]);
 
   useEffect(() => {
-    if (userId) load();
-  }, [userId, load]);
+    load();
+  }, [load]);
 
   const available = teams?.filter((t) => !t.registration || t.registration.status === "REJECTED") ?? [];
+  const needsLogin = (error ?? "").toLowerCase().includes("log in");
 
   const submit = async () => {
     setBusy(true);
@@ -56,9 +55,8 @@ export default function RegisterTeamPage() {
   return (
     <main className="mx-auto max-w-3xl p-6">
       <Link href="/tournaments" className="text-sm text-blue-700">← Back to tournaments</Link>
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+      <div className="mt-4">
         <h1 className="text-3xl font-bold">Register your team</h1>
-        <DemoUserPicker onChange={setUserId} />
       </div>
 
       {tournament && (
@@ -73,12 +71,26 @@ export default function RegisterTeamPage() {
         </div>
       )}
 
-      {error && <p className="mt-4 text-red-600">{error}</p>}
+      {error && (
+        <p className="mt-4 text-red-600">
+          {error}{" "}
+          {needsLogin && <Link href="/login" className="underline">Go to login</Link>}
+        </p>
+      )}
       {message && <p className="mt-4 text-green-700">{message}</p>}
       {teams === null && !error && <p className="mt-4">Loading…</p>}
 
-      {teams && teams.length === 0 && (
-        <p className="mt-4 text-neutral-700">The selected user is not the captain of any team, so they cannot register one.</p>
+      {teams && teams.length === 0 && !needsLogin && (
+        <div className="mt-4 text-neutral-700">
+          <p>
+            Only a team captain can register a team, and you are not the captain of any team.
+            Create your own team or join one first.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <Link href="/teams" className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white">Create a team</Link>
+            <Link href="/teams/join" className="rounded-lg border border-neutral-300 px-4 py-2 text-sm">Join a team</Link>
+          </div>
+        </div>
       )}
 
       {teams && teams.length > 0 && (
