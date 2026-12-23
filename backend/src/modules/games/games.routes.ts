@@ -1,9 +1,14 @@
 
 import type { FastifyInstance } from "fastify";
+
 import {
     getGamesController,
     createGameController,
-    joinGameController
+    joinGameController,
+    getMyHostedGamesController,
+    sendGameInvitationController,
+    getReceivedGameInvitationsController,
+    respondToGameInvitationController
 } from "./games.controller.js";
 
 const gamesRoutes = async (app: FastifyInstance) => {
@@ -66,6 +71,78 @@ const gamesRoutes = async (app: FastifyInstance) => {
         }
     }, async (request, reply) => {
         return joinGameController(app, request, reply);
+    });
+
+    // Get my upcoming hosted games (login required)
+    app.get("/my-hosted-games", {
+        preHandler: async (request, reply) => {
+            try {
+                await request.jwtVerify();
+            } catch {
+                return reply.status(401).send({
+                    error: "You must be logged in to view your games"
+                });
+            }
+        }
+    }, async (request, reply) => {
+        return getMyHostedGamesController(app, request, reply);
+    });
+
+    // Send a game invitation (login required)
+    app.post<{
+        Body: {
+            gameId?: string;
+            receiverId?: string;
+        };
+    }>("/invite", {
+        preHandler: async (request, reply) => {
+            try {
+                await request.jwtVerify();
+            } catch {
+                return reply.status(401).send({
+                    error: "You must be logged in to invite players"
+                });
+            }
+        }
+    }, async (request, reply) => {
+        return sendGameInvitationController(app, request, reply);
+    });
+
+    // Get received invitations (login required)
+    app.get("/invitations", {
+        preHandler: async (request, reply) => {
+            try {
+                await request.jwtVerify();
+            } catch {
+                return reply.status(401).send({
+                    error: "You must be logged in to view invitations"
+                });
+            }
+        }
+    }, async (request, reply) => {
+        return getReceivedGameInvitationsController(app, request, reply);
+    });
+
+    // Accept or reject an invitation (login required)
+    app.patch<{
+        Params: {
+            id: string;
+        };
+        Body: {
+            status?: string;
+        };
+    }>("/invitations/:id", {
+        preHandler: async (request, reply) => {
+            try {
+                await request.jwtVerify();
+            } catch {
+                return reply.status(401).send({
+                    error: "You must be logged in to respond to invitations"
+                });
+            }
+        }
+    }, async (request, reply) => {
+        return respondToGameInvitationController(app, request, reply);
     });
 
 };

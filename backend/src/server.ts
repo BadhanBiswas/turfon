@@ -1,4 +1,4 @@
-
+import multipart from "@fastify/multipart";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
@@ -32,7 +32,7 @@ const start = async () => {
         await app.register(cors, {
             origin: "http://localhost:3000",
             credentials: true,
-            methods: ["GET", "HEAD", "POST", "PATCH", "OPTIONS"]
+            methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "OPTIONS"]
         });
 
         // Register cookie support before JWT
@@ -46,7 +46,13 @@ const start = async () => {
                 signed: false
             }
         });
-
+        // Allow image uploads
+        await app.register(multipart, {
+              limits: {
+                 fileSize: 5 * 1024 * 1024,
+                files: 1
+             }
+        });
         // Register shared Prisma connection
         await app.register(prismaPlugin);
 

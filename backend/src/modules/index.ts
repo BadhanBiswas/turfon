@@ -1,6 +1,6 @@
 
 import type { FastifyInstance } from "fastify";
-
+import playerProfilesRoutes from "./player-profiles/player-profiles.routes.js";
 import authRoutes from "./auth/auth.routes.js";
 import gamesRoutes from "./games/games.routes.js";
 import demoUsersRoutes from "./demo-users/demo-users.routes.js";
@@ -17,7 +17,10 @@ const registerModules = async (app: FastifyInstance) => {
     await app.register(authRoutes, {
         prefix: "/api/v1/auth"
     });
-
+    // Player Profiles API
+    await app.register(playerProfilesRoutes, {
+        prefix: "/api/v1/player-profiles"
+    });
     // Games API
     await app.register(gamesRoutes, {
         prefix: "/games"

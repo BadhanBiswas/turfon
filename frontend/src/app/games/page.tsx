@@ -6,8 +6,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import GameTabs from "@/features/games/components/GameTabs";
 import GameCard from "@/features/games/components/GameCard";
+import PlayerCard from "@/features/games/components/PlayerCard";
 import { useAuth } from "@/contexts/AuthContext";
-import { authSend } from "@/lib/api";
+import { authGet, authSend } from "@/lib/api";
 
 type Game = {
     id: string;
@@ -22,6 +23,41 @@ type Game = {
     endsAt: string;
     level: string;
     price: number;
+};
+
+type PlayerProfile = {
+    id: string;
+    ageRange: string;
+    preferredSport: string;
+    positions: string[];
+    skillLevel: string;
+    isAvailable: boolean;
+    isPublished: boolean;
+    user: {
+        id: string;
+        name: string | null;
+        image: string | null;
+    };
+};
+
+type HostedGame = {
+    id: string;
+    sport: string;
+    location: string;
+    startsAt: string;
+    endsAt: string;
+    joinedPlayers: number;
+    maxPlayers: number;
+};
+
+type PlayersResponse = {
+    success: boolean;
+    profiles: PlayerProfile[];
+};
+
+type HostedGamesResponse = {
+    success: boolean;
+    games: HostedGame[];
 };
 
 type Pagination = {
@@ -42,6 +78,20 @@ export default function GamesPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    const [players, setPlayers] = useState<PlayerProfile[]>([]);
+    const [playersLoading, setPlayersLoading] = useState(false);
+    const [playersError, setPlayersError] = useState("");
+
+    const [hostedGames, setHostedGames] = useState<HostedGame[]>([]);
+    const [hostedGamesLoading, setHostedGamesLoading] = useState(false);
+
+    const [selectedPlayer, setSelectedPlayer] = useState<PlayerProfile | null>(null);
+    const [selectedGameId, setSelectedGameId] = useState("");
+    const [inviteModalOpen, setInviteModalOpen] = useState(false);
+    const [inviteSending, setInviteSending] = useState(false);
+    const [inviteError, setInviteError] = useState("");
+    const [inviteSuccess, setInviteSuccess] = useState("");
+
     const [sport, setSport] = useState("");
     const [date, setDate] = useState("");
     const [startTime, setStartTime] = useState("");
@@ -49,6 +99,15 @@ export default function GamesPage() {
 
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
+
+    // Open the Players tab when redirected with ?tab=players
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+
+        if (params.get("tab") === "players") {
+            setActiveTab("players");
+        }
+    }, []);
 
     // Fetch games with filters and pagination
     useEffect(() => {
@@ -125,6 +184,57 @@ export default function GamesPage() {
         };
     }, [sport, date, startTime, endTime, page]);
 
+    // Fetch published player profiles
+    useEffect(() => {
+        if (activeTab !== "players") return;
+
+        if (!user) {
+            setPlayers([]);
+            setPlayersLoading(false);
+            return;
+        }
+
+        let cancelled = false;
+
+        async function fetchPlayers() {
+            setPlayersLoading(true);
+            setPlayersError("");
+
+            try {
+                const response = await authGet<PlayersResponse>(
+                    "/api/v1/player-profiles/discover"
+                );
+
+                if (!cancelled) {
+                    setPlayers(
+                        Array.isArray(response.profiles)
+                            ? response.profiles
+                            : []
+                    );
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    console.error(err);
+                    setPlayersError(
+                        err instanceof Error
+                            ? err.message
+                            : "Could not load players. Please try again."
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setPlayersLoading(false);
+                }
+            }
+        }
+
+        fetchPlayers();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeTab, user]);
+
     // Join a game
     async function handleJoin(gameId: string) {
         if (authLoading) return;
@@ -164,6 +274,93 @@ export default function GamesPage() {
                     : "Could not join the game. Please try again."
             );
         }
+    }
+
+    // Open invitation modal and load my upcoming games
+    async function handleOpenInvite(playerId: string) {
+        if (authLoading) return;
+
+        if (!user) {
+            router.push("/login");
+            return;
+        }
+
+        const player = players.find(
+            (item) => item.user.id === playerId
+        );
+
+        if (!player) return;
+
+        setSelectedPlayer(player);
+        setSelectedGameId("");
+        setInviteError("");
+        setInviteSuccess("");
+        setHostedGames([]);
+        setInviteModalOpen(true);
+        setHostedGamesLoading(true);
+
+        try {
+            const response = await authGet<HostedGamesResponse>(
+                "/games/my-hosted-games"
+            );
+
+            setHostedGames(
+                Array.isArray(response.games)
+                    ? response.games
+                    : []
+            );
+        } catch (err) {
+            setInviteError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not load your games."
+            );
+        } finally {
+            setHostedGamesLoading(false);
+        }
+    }
+
+    // Send invitation to selected player
+    async function handleSendInvitation() {
+        if (!selectedPlayer || !selectedGameId) {
+            setInviteError("Please select a game first.");
+            return;
+        }
+
+        setInviteSending(true);
+        setInviteError("");
+        setInviteSuccess("");
+
+        try {
+            const response = await authSend<{
+                success: boolean;
+                message: string;
+            }>("/games/invite", {
+                gameId: selectedGameId,
+                receiverId: selectedPlayer.user.id
+            });
+
+            setInviteSuccess(
+                response.message || "Invitation sent successfully!"
+            );
+        } catch (err) {
+            setInviteError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not send invitation."
+            );
+        } finally {
+            setInviteSending(false);
+        }
+    }
+
+    // Close invitation modal
+    function closeInviteModal() {
+        setInviteModalOpen(false);
+        setSelectedPlayer(null);
+        setSelectedGameId("");
+        setInviteError("");
+        setInviteSuccess("");
     }
 
     // Format game date and time
@@ -211,11 +408,13 @@ export default function GamesPage() {
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
 
             <h1 className="mb-2 text-3xl font-bold">
-                Join a Game
+                {activeTab === "join" ? "Join a Game" : "Find Players"}
             </h1>
 
             <p className="mb-8 text-gray-500">
-                Find a game and join other players.
+                {activeTab === "join"
+                    ? "Find a game and join other players."
+                    : "Discover players and find your next teammates."}
             </p>
 
             {/* Tabs and Create Game */}
@@ -403,8 +602,174 @@ export default function GamesPage() {
                     )}
                 </div>
             ) : (
-                <div className="mt-8 text-center text-gray-500">
-                    Player listings UNDER CONSTRUCTION.
+                <div className="mt-8">
+
+                    {!user && !authLoading ? (
+                        <div className="py-12 text-center">
+                            <p className="mb-4 text-gray-500">
+                                Please log in to discover other players.
+                            </p>
+                            <Link
+                                href="/login"
+                                className="inline-flex rounded-full bg-[#202020] px-6 py-3 font-semibold text-[#55DC2E] hover:bg-black"
+                            >
+                                Log in
+                            </Link>
+                        </div>
+                    ) : playersLoading || authLoading ? (
+                        <p className="py-12 text-center text-gray-500">
+                            Loading players...
+                        </p>
+                    ) : playersError ? (
+                        <p className="py-12 text-center text-red-500">
+                            {playersError}
+                        </p>
+                    ) : players.length === 0 ? (
+                        <p className="py-12 text-center text-gray-500">
+                            No published player profiles yet.
+                        </p>
+                    ) : (
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                            {players.map((player) => (
+                                <PlayerCard
+                                    key={player.id}
+                                    id={player.user.id}
+                                    name={player.user.name ?? "Player"}
+                                    image={player.user.image}
+                                    ageRange={player.ageRange}
+                                    preferredSport={player.preferredSport}
+                                    positions={player.positions}
+                                    skillLevel={player.skillLevel}
+                                    isAvailable={player.isAvailable}
+                                    onInvite={handleOpenInvite}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* Invitation modal */}
+            {inviteModalOpen && selectedPlayer && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="invite-title"
+                        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+                    >
+                        <div className="mb-5 flex items-center justify-between">
+                            <h2
+                                id="invite-title"
+                                className="text-xl font-bold text-gray-900"
+                            >
+                                Invite Player
+                            </h2>
+
+                            <button
+                                type="button"
+                                onClick={closeInviteModal}
+                                className="text-2xl text-gray-400 hover:text-black"
+                                aria-label="Close invitation window"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        <p className="mb-5 text-sm text-gray-600">
+                            Select one of your upcoming games to invite{" "}
+                            <span className="font-semibold text-gray-900">
+                                {selectedPlayer.user.name ?? "this player"}
+                            </span>
+                            .
+                        </p>
+
+                        {hostedGamesLoading ? (
+                            <p className="py-6 text-center text-gray-500">
+                                Loading your games...
+                            </p>
+                        ) : hostedGames.length === 0 && !inviteError ? (
+                            <div className="rounded-xl bg-gray-50 p-5 text-center">
+                                <p className="mb-4 text-sm text-gray-600">
+                                    You don't have any upcoming hosted games with available spaces.
+                                </p>
+
+                                <Link
+                                    href="/games/create"
+                                    onClick={closeInviteModal}
+                                    className="inline-flex rounded-full bg-[#55DC2E] px-5 py-2.5 text-sm font-semibold text-black hover:bg-[#45c923]"
+                                >
+                                    Create a Game
+                                </Link>
+                            </div>
+                        ) : (
+                            <>
+                                {hostedGames.length > 0 && (
+                                    <div>
+                                        <label
+                                            htmlFor="invite-game"
+                                            className="mb-2 block text-sm font-semibold text-gray-700"
+                                        >
+                                            Choose a game
+                                        </label>
+
+                                        <select
+                                            id="invite-game"
+                                            value={selectedGameId}
+                                            onChange={(e) => setSelectedGameId(e.target.value)}
+                                            disabled={inviteSending || Boolean(inviteSuccess)}
+                                            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-green-500"
+                                        >
+                                            <option value="">
+                                                Select your game
+                                            </option>
+
+                                            {hostedGames.map((game) => (
+                                                <option key={game.id} value={game.id}>
+                                                    {game.sport} - {game.location} -{" "}
+                                                    {formatDateTime(game.startsAt, game.endsAt)}{" "}
+                                                    ({game.joinedPlayers}/{game.maxPlayers})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
+                            </>
+                        )}
+
+                        {inviteError && (
+                            <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+                                {inviteError}
+                            </p>
+                        )}
+
+                        {inviteSuccess && (
+                            <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
+                                {inviteSuccess}
+                            </p>
+                        )}
+
+                        <div className="mt-6 flex gap-3">
+                            <button
+                                type="button"
+                                onClick={closeInviteModal}
+                                className="flex-1 rounded-full border border-gray-300 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                            >
+                                {inviteSuccess ? "Done" : "Cancel"}
+                            </button>
+
+                            {!inviteSuccess && hostedGames.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={handleSendInvitation}
+                                    disabled={!selectedGameId || inviteSending || hostedGamesLoading}
+                                    className="flex-1 rounded-full bg-[#202020] py-3 text-sm font-semibold text-[#55DC2E] hover:bg-black disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                    {inviteSending ? "Sending..." : "Send Invitation"}
+                                </button>
+                            )}
+                        </div>
+                    </div>
                 </div>
             )}
         </main>

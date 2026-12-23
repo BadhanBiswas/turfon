@@ -1,6 +1,19 @@
 
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { createGame, getAllGames, joinGame } from "./games.service.js";
+import type {
+    FastifyInstance,
+    FastifyReply,
+    FastifyRequest
+} from "fastify";
+
+import {
+    createGame,
+    getAllGames,
+    joinGame,
+    getMyHostedGames,
+    sendGameInvitation,
+    getReceivedGameInvitations,
+    respondToGameInvitation
+} from "./games.service.js";
 
 type GameFilters = {
     sport?: string;
@@ -137,6 +150,245 @@ export const joinGameController = async (
 
         return reply.status(500).send({
             error: "Failed to join game"
+        });
+    }
+};
+
+// GET /games/my-hosted-games
+export const getMyHostedGamesController = async (
+    app: FastifyInstance,
+    request: FastifyRequest,
+    reply: FastifyReply
+) => {
+    try {
+        const games = await getMyHostedGames(
+            app,
+            request.user.id
+        );
+
+        return reply.send({
+            success: true,
+            games
+        });
+    } catch (error) {
+        app.log.error(error, "Error fetching hosted games");
+
+        return reply.status(500).send({
+            success: false,
+            error: "Failed to fetch your games"
+        });
+    }
+};
+
+// POST /games/invite
+export const sendGameInvitationController = async (
+    app: FastifyInstance,
+    request: FastifyRequest<{
+        Body: {
+            gameId?: string;
+            receiverId?: string;
+        };
+    }>,
+    reply: FastifyReply
+) => {
+    try {
+        const { gameId, receiverId } = request.body ?? {};
+
+        if (!gameId || !receiverId) {
+            return reply.status(400).send({
+                success: false,
+                error: "Game ID and player ID are required"
+            });
+        }
+
+        const invitation = await sendGameInvitation(
+            app,
+            request.user.id,
+            gameId,
+            receiverId
+        );
+
+        return reply.status(201).send({
+            success: true,
+            message: "Game invitation sent successfully",
+            invitation
+        });
+    } catch (error) {
+        if (error instanceof Error) {
+            const errors: Record<string, { status: number; message: string }> = {
+                INVALID_INVITATION: {
+                    status: 400,
+                    message: "Invalid invitation details"
+                },
+                CANNOT_INVITE_SELF: {
+                    status: 400,
+                    message: "You cannot invite yourself"
+                },
+                GAME_NOT_FOUND: {
+                    status: 404,
+                    message: "Game not found"
+                },
+                NOT_GAME_HOST: {
+                    status: 403,
+                    message: "You can only invite players to games you host"
+                },
+                GAME_ALREADY_STARTED: {
+                    status: 400,
+                    message: "This game has already started"
+                },
+                GAME_FULL: {
+                    status: 400,
+                    message: "This game is already full"
+                },
+                PLAYER_PROFILE_NOT_FOUND: {
+                    status: 404,
+                    message: "Published player profile not found"
+                },
+                PLAYER_UNAVAILABLE: {
+                    status: 400,
+                    message: "This player is currently unavailable"
+                },
+                ALREADY_JOINED: {
+                    status: 409,
+                    message: "This player has already joined the game"
+                },
+                INVITATION_ALREADY_EXISTS: {
+                    status: 409,
+                    message: "An invitation already exists for this player and game"
+                }
+            };
+
+            const knownError = errors[error.message];
+
+            if (knownError) {
+                return reply.status(knownError.status).send({
+                    success: false,
+                    error: knownError.message
+                });
+            }
+        }
+
+        app.log.error(error, "Error sending game invitation");
+
+        return reply.status(500).send({
+            success: false,
+            error: "Failed to send game invitation"
+        });
+    }
+};
+
+// GET /games/invitations
+export const getReceivedGameInvitationsController = async (
+    app: FastifyInstance,
+    request: FastifyRequest,
+    reply: FastifyReply
+) => {
+    try {
+        const invitations = await getReceivedGameInvitations(
+            app,
+            request.user.id
+        );
+
+        return reply.send({
+            success: true,
+            invitations
+        });
+    } catch (error) {
+        app.log.error(error, "Error fetching received invitations");
+
+        return reply.status(500).send({
+            success: false,
+            error: "Failed to fetch invitations"
+        });
+    }
+};
+
+// PATCH /games/invitations/:id
+export const respondToGameInvitationController = async (
+    app: FastifyInstance,
+    request: FastifyRequest<{
+        Params: {
+            id: string;
+        };
+        Body: {
+            status?: string;
+        };
+    }>,
+    reply: FastifyReply
+) => {
+    try {
+        const { id } = request.params;
+        const { status } = request.body ?? {};
+
+        if (status !== "ACCEPTED" && status !== "REJECTED") {
+            return reply.status(400).send({
+                success: false,
+                error: "Status must be ACCEPTED or REJECTED"
+            });
+        }
+
+        const invitation = await respondToGameInvitation(
+            app,
+            request.user.id,
+            id,
+            status
+        );
+
+        return reply.send({
+            success: true,
+            message: status === "ACCEPTED"
+                ? "Invitation accepted"
+                : "Invitation rejected",
+            invitation
+        });
+    } catch (error) {
+        if (error instanceof Error) {
+            const errors: Record<string, { status: number; message: string }> = {
+                INVALID_INVITATION_RESPONSE: {
+                    status: 400,
+                    message: "Invalid invitation response"
+                },
+                INVITATION_NOT_FOUND: {
+                    status: 404,
+                    message: "Invitation not found"
+                },
+                NOT_INVITATION_RECIPIENT: {
+                    status: 403,
+                    message: "You cannot respond to this invitation"
+                },
+                INVITATION_ALREADY_RESPONDED: {
+                    status: 409,
+                    message: "This invitation has already been responded to"
+                },
+                GAME_ALREADY_STARTED: {
+                    status: 400,
+                    message: "This game has already started"
+                },
+                GAME_FULL: {
+                    status: 400,
+                    message: "This game is already full"
+                },
+                ALREADY_JOINED: {
+                    status: 409,
+                    message: "You have already joined this game"
+                }
+            };
+
+            const knownError = errors[error.message];
+
+            if (knownError) {
+                return reply.status(knownError.status).send({
+                    success: false,
+                    error: knownError.message
+                });
+            }
+        }
+
+        app.log.error(error, "Error responding to game invitation");
+
+        return reply.status(500).send({
+            success: false,
+            error: "Failed to respond to invitation"
         });
     }
 };
