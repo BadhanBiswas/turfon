@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { getActingUser } from "../../middlewares/demo-auth.js";
+import { getLoggedInUser as getActingUser } from "../../middlewares/jwt-auth.js";
 import { AppError } from "../../utils/errors.js";
 import { fail, ok } from "../../utils/response.js";
 import { decideRegistration, getMyTeams, listRegistrations, registerTeam } from "./registrations.service.js";
