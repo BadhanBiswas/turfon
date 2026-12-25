@@ -4,6 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { apiGet, apiSend } from "@/lib/api";
+import {
+  addMatchesToGoogleCalendar,
+  downloadIcs,
+  loadGoogleSignIn,
+  type CalendarMatch,
+} from "@/lib/google-calendar";
 
 type TeamRef = { id: string; name: string };
 type Match = {
@@ -60,12 +66,18 @@ function MatchCard({
   tournamentId,
   match,
   canManage,
+  calendarMatch,
+  calendarBusy,
+  onAddToCalendar,
   onSaved,
   onError,
 }: {
   tournamentId: string;
   match: Match;
   canManage: boolean;
+  calendarMatch: CalendarMatch | null;
+  calendarBusy: boolean;
+  onAddToCalendar: (match: CalendarMatch) => void;
   onSaved: () => void;
   onError: (message: string) => void;
 }) {
@@ -152,6 +164,18 @@ function MatchCard({
           </button>
         </div>
       )}
+
+      <div className="flex justify-center">
+        <button
+          type="button"
+          disabled={!calendarMatch || calendarBusy}
+          onClick={() => calendarMatch && onAddToCalendar(calendarMatch)}
+          title={calendarMatch ? "" : "The organizer must set and save a date first"}
+          className="rounded-md border px-3 py-1 text-xs font-medium disabled:opacity-50"
+        >
+          Add to Google Calendar
+        </button>
+      </div>
     </div>
   );
 }
@@ -163,6 +187,7 @@ export default function FixturesPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [calendarBusy, setCalendarBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -177,6 +202,11 @@ export default function FixturesPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Load the Google sign-in script early, so the sign-in window opens straight after a click.
+  useEffect(() => {
+    loadGoogleSignIn().catch(() => undefined);
+  }, []);
 
   async function run(path: string, success: string) {
     setError("");
@@ -199,6 +229,41 @@ export default function FixturesPage() {
       if (!ok) return;
     }
     run("fixtures", "Fixtures generated.");
+  }
+
+  const roundLabel = (round: number) =>
+    data?.knockout?.rounds.find((r) => r.round === round)?.label ?? `Round ${round}`;
+
+  function toCalendarMatch(m: Match): CalendarMatch | null {
+    if (!m.scheduledAt || !data) return null;
+    return {
+      id: m.id,
+      title: `${m.homeTeam.name} vs ${m.awayTeam.name} | ${data.tournamentName}`,
+      startsAt: m.scheduledAt,
+      venue: m.venue,
+      description: `${data.tournamentName} - ${roundLabel(m.round)}`,
+    };
+  }
+
+  const datedMatches = data
+    ? data.matches.map(toCalendarMatch).filter((m): m is CalendarMatch => m !== null)
+    : [];
+
+  async function addToCalendar(list: CalendarMatch[]) {
+    setError("");
+    setMessage("");
+    setCalendarBusy(true);
+    try {
+      const result = await addMatchesToGoogleCalendar(list);
+      const parts: string[] = [];
+      if (result.added) parts.push(`${result.added} added`);
+      if (result.updated) parts.push(`${result.updated} already there and updated`);
+      setMessage(`Google Calendar: ${parts.join(", ")}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add to Google Calendar.");
+    } finally {
+      setCalendarBusy(false);
+    }
   }
 
   const isKnockout = data?.format === "KNOCKOUT";
@@ -295,6 +360,27 @@ export default function FixturesPage() {
             </p>
           )}
 
+          {supported && datedMatches.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+              <span className="font-medium">Calendar</span>
+              <button
+                type="button"
+                disabled={calendarBusy}
+                onClick={() => addToCalendar(datedMatches)}
+                className="rounded-md bg-black px-3 py-1 text-white disabled:opacity-50"
+              >
+                {calendarBusy ? "Adding..." : `Add all ${datedMatches.length} matches to Google Calendar`}
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadIcs(datedMatches, "turfon-matches.ics")}
+                className="rounded-md border px-3 py-1"
+              >
+                Download .ics file
+              </button>
+            </div>
+          )}
+
           {supported && !isKnockout && data.matches.length > 0 && (
             <section className="space-y-2">
               <h2 className="text-xl font-semibold">Standings</h2>
@@ -353,6 +439,9 @@ export default function FixturesPage() {
                       tournamentId={id}
                       match={m}
                       canManage={data.canManage}
+                      calendarMatch={toCalendarMatch(m)}
+                      calendarBusy={calendarBusy}
+                      onAddToCalendar={(cm) => addToCalendar([cm])}
                       onSaved={() => {
                         setError("");
                         setMessage("Match saved.");
