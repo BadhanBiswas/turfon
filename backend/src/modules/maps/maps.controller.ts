@@ -53,16 +53,46 @@ export const getDirectionsController = async (
 
     return reply.status(200).send({
       success: true,
-      message: "Directions fetched successfully",
+      message: "Directions fetched successfully via Mapbox",
       data: result,
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "TURF_NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        message: "Turf not found",
-        error: { code: "TURF_NOT_FOUND" },
-      });
+    if (error instanceof Error) {
+      if (error.message === "MAPBOX_TOKEN_MISSING") {
+        return reply.status(500).send({
+          success: false,
+          message: "MAPBOX_ACCESS_TOKEN is not configured in .env",
+          error: { code: "MAPBOX_TOKEN_MISSING" },
+        });
+      }
+      if (error.message === "TURF_NOT_FOUND") {
+        return reply.status(404).send({
+          success: false,
+          message: "Turf not found",
+          error: { code: "TURF_NOT_FOUND" },
+        });
+      }
+      if (error.message === "GEOCODE_NOT_FOUND") {
+        return reply.status(404).send({
+          success: false,
+          message: "Could not geocode turf location on Mapbox",
+          error: { code: "GEOCODE_NOT_FOUND" },
+        });
+      }
+      if (error.message === "ORIGIN_GEOCODE_NOT_FOUND") {
+        return reply.status(404).send({
+          success: false,
+          message: "Could not find your starting address. Try a clearer Dhaka area or GPS.",
+          error: { code: "ORIGIN_GEOCODE_NOT_FOUND" },
+        });
+      }
+      if (error.message === "ROUTE_NOT_FOUND") {
+        return reply.status(404).send({
+          success: false,
+          message: "No route found between starting location and turf",
+          error: { code: "ROUTE_NOT_FOUND" },
+        });
+      }
     }
     app.log.error(error);
     return reply.status(500).send({
@@ -82,11 +112,18 @@ export const geocodeTurfController = async (
     const updated = await geocodeAndSaveTurf(app, request.params.id);
     return reply.status(200).send({
       success: true,
-      message: "Turf coordinates updated via Google Geocoding API",
+      message: "Turf coordinates updated via Mapbox Geocoding API",
       data: updated,
     });
   } catch (error) {
     if (error instanceof Error) {
+      if (error.message === "MAPBOX_TOKEN_MISSING") {
+        return reply.status(500).send({
+          success: false,
+          message: "MAPBOX_ACCESS_TOKEN is missing in .env",
+          error: { code: "MAPBOX_TOKEN_MISSING" },
+        });
+      }
       if (error.message === "TURF_NOT_FOUND") {
         return reply.status(404).send({
           success: false,
@@ -94,7 +131,7 @@ export const geocodeTurfController = async (
           error: { code: "TURF_NOT_FOUND" },
         });
       }
-    if (error.message === "GEOCODE_NOT_FOUND") {
+      if (error.message === "GEOCODE_NOT_FOUND") {
         return reply.status(404).send({
           success: false,
           message: "Could not find coordinates for this turf address",
