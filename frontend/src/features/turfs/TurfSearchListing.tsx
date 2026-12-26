@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import TurfonNavbar from "@/components/TurfonNavbar";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -242,61 +243,21 @@ export default function TurfSearchListing() {
 
       {/* TOP NAVBAR */}
       <header className="max-w-7xl mx-auto px-6 py-4">
-        <div className="bg-white/95 backdrop-blur-md border border-gray-200/80 rounded-full px-5 py-2.5 flex items-center justify-between shadow-sm">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 rounded-full bg-black flex items-center justify-center text-white font-black text-sm">
-              T
-            </div>
-            <span className="text-xs font-semibold bg-gray-50 border border-gray-200/90 rounded-full px-3.5 py-1.5 text-gray-700">
-              Dhaka, Bangladesh
-            </span>
-          </div>
-
-          <nav className="hidden md:flex items-center space-x-1 text-xs font-medium">
-            <span className="bg-black text-white px-4 py-1.5 rounded-full font-semibold">
-              Find Turfs
-            </span>
-            <Link
-              href="/bookings"
-              className="text-gray-600 hover:text-black px-3.5 py-1.5 rounded-full transition"
-            >
-              Bookings &amp; Schedule
-            </Link>
-            <Link
-              href="/payments"
-              className="text-gray-600 hover:text-black px-3.5 py-1.5 rounded-full transition"
-            >
-              Payments
-            </Link>
-            <Link
-              href="/maps"
-              className="text-gray-600 hover:text-black px-3.5 py-1.5 rounded-full transition"
-            >
-              Maps &amp; Directions
-            </Link>
-          </nav>
-
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={() => {
-                setFormError(null);
-                setIsAddModalOpen(true);
-              }}
-              className="bg-[#00c06a] hover:bg-[#00ab5e] text-white text-xs font-bold px-4 py-2 rounded-full transition shadow-sm"
-            >
-              + List a Turf
-            </button>
-            <div className="flex items-center space-x-2 pl-2 border-l border-gray-200">
-              <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center text-[11px] font-bold">
-                TP
-              </div>
-              <div className="hidden lg:block text-left leading-tight">
-                <p className="text-xs font-bold text-gray-900">Tasnim</p>
-                <p className="text-[10px] text-gray-400">Player Account</p>
-              </div>
-            </div>
-          </div>
-        </div>
+              <TurfonNavbar
+        activeTab="turfs"
+        badgeText="Dhaka, Bangladesh"
+        rightAction={
+          <button
+            onClick={() => {
+              setFormError(null);
+              setIsAddModalOpen(true);
+            }}
+            className="bg-[#00c06a] hover:bg-[#00ab5e] text-white text-xs font-bold px-4 py-2 rounded-full transition shadow-sm"
+          >
+            + List a Turf
+          </button>
+        }
+      />
       </header>
 
       {/* HERO SECTION */}

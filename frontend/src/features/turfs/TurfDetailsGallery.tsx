@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import TurfonNavbar from "@/components/TurfonNavbar";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -61,47 +62,18 @@ export default function TurfDetailsGallery({ turfId }: { turfId: string }) {
     <div className="min-h-screen bg-[#f4fbf7] text-[#11241b] pb-16">
       {/* Top Navbar */}
       <header className="max-w-7xl mx-auto px-6 py-4">
-        <div className="bg-white border border-gray-200 rounded-full px-5 py-2.5 flex items-center justify-between shadow-sm">
-          <div className="flex items-center space-x-3">
-            <Link
-              href="/turfs"
-              className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center font-black text-sm"
-            >
-              T
-            </Link>
-            <Link
-              href="/turfs"
-              className="text-xs font-semibold text-gray-700 hover:text-black bg-gray-50 border border-gray-200 rounded-full px-3.5 py-1.5"
-            >
-              ← Back to All Turfs
-            </Link>
-          </div>
-
-          <nav className="hidden md:flex items-center space-x-2 text-xs font-medium">
-            <Link
-              href="/turfs"
-              className="bg-black text-white px-4 py-1.5 rounded-full font-semibold"
-            >
-              Find Turfs
-            </Link>
-            <Link
-              href="/bookings"
-              className="text-gray-600 hover:text-black px-3.5 py-1.5 rounded-full"
-            >
-              Bookings &amp; Schedule
-            </Link>
-            <Link
-              href="/maps"
-              className="text-gray-600 hover:text-black px-3.5 py-1.5 rounded-full"
-            >
-              Maps &amp; Directions
-            </Link>
-          </nav>
-
-          <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center text-[11px] font-bold">
-            TP
-          </div>
-        </div>
+              <TurfonNavbar
+        activeTab="turfs"
+        badgeText="Turf Gallery & Details"
+        rightAction={
+          <Link
+            href="/turfs"
+            className="text-xs font-semibold text-gray-700 hover:text-black bg-gray-50 border border-gray-200 rounded-full px-3.5 py-1.5"
+          >
+            ← Back to Turfs
+          </Link>
+        }
+      />
       </header>
 
       <main className="max-w-6xl mx-auto px-6 pt-4 space-y-6">
