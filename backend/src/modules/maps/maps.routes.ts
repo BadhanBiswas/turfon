@@ -12,7 +12,7 @@ const directionsSchema = {
     properties: {
       turfId: { type: "string", minLength: 1 },
       origin: { type: "string", minLength: 1 },
-      mode: { type: "string", enum: ["driving", "walking", "transit"] },
+      mode: { type: "string", enum: ["driving", "walking", "cycling"] },
     },
   },
 };

@@ -1,19 +1,24 @@
 import type { FastifyInstance } from "fastify";
 
-export type TravelMode = "driving" | "walking" | "transit";
+export type TravelMode = "driving" | "walking" | "cycling";
 
-interface NominatimItem {
-  lat: string;
-  lon: string;
-  display_name: string;
+interface MapboxGeocodeResponse {
+  features?: Array<{
+    place_name: string;
+    center: [number, number]; // [longitude, latitude]
+  }>;
 }
 
-interface OsrmResponse {
+interface MapboxDirectionsResponse {
   code: string;
   message?: string;
   routes?: Array<{
     distance: number;
     duration: number;
+    geometry: {
+      type: "LineString";
+      coordinates: Array<[number, number]>;
+    };
     legs?: Array<{
       summary?: string;
       distance: number;
@@ -21,17 +26,21 @@ interface OsrmResponse {
       steps?: Array<{
         distance: number;
         duration: number;
-        name?: string;
         maneuver?: {
-          type?: string;
-          modifier?: string;
+          instruction?: string;
         };
       }>;
     }>;
   }>;
 }
 
-const USER_AGENT = "TurfonApp/1.0 (CSE471 Student Project)";
+const getMapboxToken = () => {
+  const token = process.env.MAPBOX_ACCESS_TOKEN?.trim();
+  if (!token || token === "pk.eyJ_YOUR_MAPBOX_TOKEN_HERE") {
+    throw new Error("MAPBOX_TOKEN_MISSING");
+  }
+  return token;
+};
 
 const parseCoords = (text: string): { lat: number; lng: number } | null => {
   const match = text
@@ -47,74 +56,37 @@ const formatDistance = (meters: number) =>
 const formatDuration = (seconds: number) =>
   `${Math.max(1, Math.round(seconds / 60))} mins`;
 
-const formatStepInstruction = (
-  type?: string,
-  modifier?: string,
-  roadName?: string
-) => {
-  const road = roadName?.trim() ? ` onto ${roadName.trim()}` : "";
-  const mod = modifier ? ` ${modifier.replace(/_/g, " ")}` : "";
-
-  switch (type) {
-    case "depart":
-      return `Head${mod}${roadName?.trim() ? ` on ${roadName.trim()}` : ""}`;
-    case "arrive":
-      return "Arrive at the turf destination";
-    case "roundabout":
-    case "rotary":
-      return `Take the roundabout${road}`;
-    case "merge":
-      return `Merge${mod}${road}`;
-    default:
-      return `Turn${mod}${road}`.trim();
-  }
-};
-
-const geocodeAddressFree = async (
-  query: string
-): Promise<{ lat: number; lng: number; displayName: string } | null> => {
+const geocodeWithMapbox = async (
+  query: string,
+  token: string
+): Promise<{ lat: number; lng: number; placeName: string } | null> => {
   const coords = parseCoords(query);
   if (coords) {
     return {
       lat: coords.lat,
       lng: coords.lng,
-      displayName: `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`,
+      placeName: `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`,
     };
   }
 
-  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
+  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
     query
-  )}&format=json&limit=1`;
+  )}.json?access_token=${encodeURIComponent(token)}&limit=1&country=bd`;
 
-  const res = await fetch(url, {
-    headers: { "User-Agent": USER_AGENT },
-  });
-
+  const res = await fetch(url);
   if (!res.ok) return null;
-  const results = (await res.json()) as NominatimItem[];
-  if (!results || results.length === 0) return null;
 
-  return {
-    lat: Number(results[0].lat),
-    lng: Number(results[0].lon),
-    displayName: results[0].display_name,
-  };
+  const data = (await res.json()) as MapboxGeocodeResponse;
+  const feature = data.features?.[0];
+  if (!feature) return null;
+
+  // Mapbox returns [longitude, latitude]
+  const [lng, lat] = feature.center;
+  return { lat, lng, placeName: feature.place_name };
 };
 
-const buildExternalMapsUrl = (destination: string) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination)}`;
-
-const buildDirectionsLink = (
-  origin: string,
-  destination: string,
-  mode: TravelMode
-) =>
-  `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
-    origin
-  )}&destination=${encodeURIComponent(destination)}&travelmode=${mode}`;
-
 export const getTurfLocations = async (app: FastifyInstance, search?: string) => {
-  const turfs = await app.prisma.turf.findMany({
+  return app.prisma.turf.findMany({
     where: search?.trim()
       ? {
           OR: [
@@ -135,30 +107,19 @@ export const getTurfLocations = async (app: FastifyInstance, search?: string) =>
     },
     orderBy: { name: "asc" },
   });
-
-  return turfs.map((turf) => {
-    const destinationQuery =
-      turf.latitude !== null && turf.longitude !== null
-        ? `${turf.latitude},${turf.longitude}`
-        : `${turf.name}, ${turf.location}, Dhaka, Bangladesh`;
-
-    return {
-      ...turf,
-      googleMapsUrl: buildExternalMapsUrl(destinationQuery),
-    };
-  });
 };
 
 export const geocodeAndSaveTurf = async (
   app: FastifyInstance,
   turfId: string
 ) => {
+  const token = getMapboxToken();
   const turf = await app.prisma.turf.findUnique({ where: { id: turfId } });
   if (!turf) throw new Error("TURF_NOT_FOUND");
 
   const geo =
-    (await geocodeAddressFree(`${turf.name}, ${turf.location}, Dhaka, Bangladesh`)) ||
-    (await geocodeAddressFree(`${turf.location}, Dhaka, Bangladesh`));
+    (await geocodeWithMapbox(`${turf.name}, ${turf.location}, Dhaka`, token)) ||
+    (await geocodeWithMapbox(`${turf.location}, Dhaka`, token));
 
   if (!geo) throw new Error("GEOCODE_NOT_FOUND");
 
@@ -179,113 +140,74 @@ export const getDirectionsToTurf = async (
     mode: TravelMode;
   }
 ) => {
+  const token = getMapboxToken();
+
   const turf = await app.prisma.turf.findUnique({
     where: { id: input.turfId },
   });
   if (!turf) throw new Error("TURF_NOT_FOUND");
 
-  // 1. Resolve destination coordinates (use cached coords or free Nominatim geocoding)
+  // 1. Resolve destination coordinates & cache on Turf
   let destLat = turf.latitude;
   let destLng = turf.longitude;
   let destLabel = `${turf.name}, ${turf.location}, Dhaka`;
 
   if (destLat === null || destLng === null) {
     const geoDest =
-      (await geocodeAddressFree(`${turf.name}, ${turf.location}, Dhaka, Bangladesh`)) ||
-      (await geocodeAddressFree(`${turf.location}, Dhaka, Bangladesh`));
+      (await geocodeWithMapbox(`${turf.name}, ${turf.location}, Dhaka`, token)) ||
+      (await geocodeWithMapbox(`${turf.location}, Dhaka`, token));
 
-    if (geoDest) {
-      destLat = geoDest.lat;
-      destLng = geoDest.lng;
-      destLabel = geoDest.displayName;
+    if (!geoDest) throw new Error("GEOCODE_NOT_FOUND");
 
-      await app.prisma.turf.update({
-        where: { id: turf.id },
-        data: { latitude: destLat, longitude: destLng },
-      });
-    }
+    destLat = geoDest.lat;
+    destLng = geoDest.lng;
+    destLabel = geoDest.placeName;
+
+    await app.prisma.turf.update({
+      where: { id: turf.id },
+      data: { latitude: destLat, longitude: destLng },
+    });
   }
 
-  const destinationStr =
-    destLat !== null && destLng !== null
-      ? `${destLat},${destLng}`
-      : `${turf.name}, ${turf.location}, Dhaka, Bangladesh`;
-
-  const googleMapsDirectionsUrl = buildDirectionsLink(
-    input.origin,
-    destinationStr,
-    input.mode
-  );
-
-  // 2. Resolve origin coordinates via free Nominatim (or GPS coordinates)
+  // 2. Resolve origin coordinates via Mapbox Geocoding (or GPS coordinates)
   const geoOrigin =
-    (await geocodeAddressFree(input.origin)) ||
-    (await geocodeAddressFree(`${input.origin}, Dhaka, Bangladesh`));
+    (await geocodeWithMapbox(input.origin, token)) ||
+    (await geocodeWithMapbox(`${input.origin}, Dhaka`, token));
 
-  if (!geoOrigin || destLat === null || destLng === null) {
-    return {
-      provider: "GOOGLE_MAPS_LINK_FALLBACK" as const,
-      apiNotice:
-        "Could not pinpoint one of the addresses automatically. Try a broader Dhaka area name (e.g. 'Merul Badda, Dhaka' or GPS), or open Google Maps directly.",
-      turf,
-      origin: input.origin,
-      destination: destinationStr,
-      mode: input.mode,
-      googleMapsDirectionsUrl,
-      route: null,
-    };
+  if (!geoOrigin) throw new Error("ORIGIN_GEOCODE_NOT_FOUND");
+
+  // 3. Call Mapbox Directions API v5 (coordinates are lng,lat!)
+  const dirUrl = `https://api.mapbox.com/directions/v5/mapbox/${input.mode}/${geoOrigin.lng},${geoOrigin.lat};${destLng},${destLat}?geometries=geojson&steps=true&overview=full&access_token=${encodeURIComponent(
+    token
+  )}`;
+
+  const res = await fetch(dirUrl);
+  const data = (await res.json()) as MapboxDirectionsResponse;
+
+  if (data.code !== "Ok" || !data.routes?.[0]?.legs?.[0]) {
+    throw new Error("ROUTE_NOT_FOUND");
   }
 
-  // 3. Call free OSRM Routing API (note OSRM uses lng,lat order!)
-  const osrmProfile = input.mode === "walking" ? "foot" : "driving";
-  const osrmUrl = `https://router.project-osrm.org/route/v1/${osrmProfile}/${geoOrigin.lng},${geoOrigin.lat};${destLng},${destLat}?overview=false&steps=true`;
-
-  const routeRes = await fetch(osrmUrl);
-  const routeData = (await routeRes.json()) as OsrmResponse;
-
-  if (routeData.code !== "Ok" || !routeData.routes?.[0]?.legs?.[0]) {
-    return {
-      provider: "GOOGLE_MAPS_LINK_FALLBACK" as const,
-      apiNotice:
-        "Free routing server could not calculate a road path right now. Use the Google Maps link below.",
-      turf,
-      origin: input.origin,
-      destination: destinationStr,
-      mode: input.mode,
-      googleMapsDirectionsUrl,
-      route: null,
-    };
-  }
-
-  const route = routeData.routes[0];
+  const route = data.routes[0];
   const leg = route.legs![0];
 
   return {
-    provider: "OSRM_FREE_ROUTING" as const,
-    apiNotice:
-      input.mode === "transit"
-        ? "Free routing shows road distance & ETA (for live Dhaka bus/metro transit times, click 'Open in Google Maps')."
-        : null,
-    turf,
+    provider: "MAPBOX_DIRECTIONS_API" as const,
+    turf: { ...turf, latitude: destLat, longitude: destLng },
     origin: input.origin,
-    destination: destinationStr,
     mode: input.mode,
-    googleMapsDirectionsUrl,
     route: {
-      summary: leg.summary || "Fastest Route (OpenStreetMap / OSRM)",
+      summary: leg.summary || `Mapbox ${input.mode} route`,
       distanceText: formatDistance(route.distance),
       durationText: formatDuration(route.duration),
-      startAddress: geoOrigin.displayName,
+      startAddress: geoOrigin.placeName,
       endAddress: destLabel,
       startLocation: { lat: geoOrigin.lat, lng: geoOrigin.lng },
       endLocation: { lat: destLat, lng: destLng },
+      geometry: route.geometry,
       steps: (leg.steps || []).map((step, index) => ({
         stepNumber: index + 1,
-        instruction: formatStepInstruction(
-          step.maneuver?.type,
-          step.maneuver?.modifier,
-          step.name
-        ),
+        instruction: step.maneuver?.instruction || "Continue straight",
         distanceText: formatDistance(step.distance),
         durationText: formatDuration(step.duration),
       })),
