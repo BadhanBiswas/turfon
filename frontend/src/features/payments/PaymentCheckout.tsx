@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import TurfonNavbar from "@/components/TurfonNavbar";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
@@ -139,47 +140,10 @@ export default function PaymentCheckout() {
     <div className="min-h-screen bg-[#f4fbf7] text-[#11241b] pb-16">
       {/* Top Navbar */}
       <header className="max-w-7xl mx-auto px-6 py-4">
-        <div className="bg-white border border-gray-200 rounded-full px-5 py-2.5 flex items-center justify-between shadow-sm">
-          <div className="flex items-center space-x-3">
-            <Link
-              href="/turfs"
-              className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center font-black text-sm"
-            >
-              T
-            </Link>
-            <span className="text-xs font-semibold bg-gray-50 border border-gray-200 rounded-full px-3.5 py-1.5 text-gray-700">
-              SSLCommerz Payment Gateway
-            </span>
-          </div>
-
-          <nav className="hidden md:flex items-center space-x-2 text-xs font-medium">
-            <Link
-              href="/turfs"
-              className="text-gray-600 hover:text-black px-3.5 py-1.5 rounded-full transition"
-            >
-              Find Turfs
-            </Link>
-            <Link
-              href="/bookings"
-              className="text-gray-600 hover:text-black px-3.5 py-1.5 rounded-full transition"
-            >
-              Bookings &amp; Schedule
-            </Link>
-            <span className="bg-black text-white px-4 py-1.5 rounded-full font-semibold">
-              Payments
-            </span>
-          </nav>
-
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center text-[11px] font-bold">
-              TP
-            </div>
-            <div className="hidden sm:block text-left leading-tight">
-              <p className="text-xs font-bold text-gray-900">Tasnim</p>
-              <p className="text-[10px] text-gray-400">Player Account</p>
-            </div>
-          </div>
-        </div>
+              <TurfonNavbar
+        activeTab="payments"
+        badgeText="SSLCommerz Payment Gateway"
+      />
       </header>
 
       <main className="max-w-7xl mx-auto px-6 space-y-6">
