@@ -1,27 +1,35 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   getPaymentById,
-  initiatePayment,
+  handleSslczFailOrCancel,
+  handleSslczSuccess,
+  initiateSslczPayment,
   listPayments,
-  verifyPayment,
-  type InitiatePaymentInput,
-  type VerifyPaymentInput,
+  type InitiateSslczInput,
+  type SslczCallbackPayload,
 } from "./payments.service.js";
 
-export const initiatePaymentController = async (
+export const initiateSslczController = async (
   app: FastifyInstance,
-  request: FastifyRequest<{ Body: InitiatePaymentInput }>,
+  request: FastifyRequest<{ Body: InitiateSslczInput }>,
   reply: FastifyReply
 ) => {
   try {
-    const payment = await initiatePayment(app, request.body);
+    const result = await initiateSslczPayment(app, request.body);
     return reply.status(201).send({
       success: true,
-      message: "Sandbox payment session initiated",
-      data: payment,
+      message: "SSLCommerz payment session initiated",
+      data: result,
     });
   } catch (error) {
     if (error instanceof Error) {
+      if (error.message === "SSLCZ_CREDENTIALS_MISSING") {
+        return reply.status(500).send({
+          success: false,
+          message: "SSLCommerz store credentials are not configured in .env",
+          error: { code: "SSLCZ_CREDENTIALS_MISSING" },
+        });
+      }
       if (error.message === "BOOKING_NOT_FOUND") {
         return reply.status(404).send({
           success: false,
@@ -43,6 +51,14 @@ export const initiatePaymentController = async (
           error: { code: "ALREADY_PAID" },
         });
       }
+      if (error.message !== "INTERNAL_SERVER_ERROR") {
+        app.log.error(error);
+        return reply.status(502).send({
+          success: false,
+          message: error.message || "SSLCommerz gateway initialization failed",
+          error: { code: "SSLCZ_GATEWAY_ERROR" },
+        });
+      }
     }
     app.log.error(error);
     return reply.status(500).send({
@@ -53,46 +69,79 @@ export const initiatePaymentController = async (
   }
 };
 
-export const verifyPaymentController = async (
+export const sslczSuccessController = async (
   app: FastifyInstance,
-  request: FastifyRequest<{ Body: VerifyPaymentInput }>,
+  request: FastifyRequest<{ Body: SslczCallbackPayload }>,
   reply: FastifyReply
 ) => {
   try {
-    const payment = await verifyPayment(app, request.body);
-    return reply.status(200).send({
-      success: true,
-      message: `Payment ${payment.status.toLowerCase()}`,
-      data: payment,
-    });
+    const redirectUrl = await handleSslczSuccess(app, request.body || {});
+    return reply.redirect(redirectUrl);
   } catch (error) {
-    if (error instanceof Error) {
-      if (error.message === "PAYMENT_NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          message: "Payment transaction not found",
-          error: { code: "PAYMENT_NOT_FOUND" },
-        });
-      }
-      if (error.message === "ALREADY_PAID") {
-        return reply.status(409).send({
-          success: false,
-          message: "Payment has already been verified",
-          error: { code: "ALREADY_PAID" },
-        });
-      }
-      if (error.message === "INVALID_PAYMENT_SIGNATURE") {
-        return reply.status(403).send({
-          success: false,
-          message: "Payment signature verification failed",
-          error: { code: "INVALID_PAYMENT_SIGNATURE" },
-        });
-      }
+    app.log.error(error);
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+    return reply.redirect(`${frontendUrl}/payments?status=failed`);
+  }
+};
+
+export const sslczFailController = async (
+  app: FastifyInstance,
+  request: FastifyRequest<{ Body: SslczCallbackPayload }>,
+  reply: FastifyReply
+) => {
+  try {
+    const redirectUrl = await handleSslczFailOrCancel(
+      app,
+      request.body?.tran_id,
+      "FAILED"
+    );
+    return reply.redirect(redirectUrl);
+  } catch (error) {
+    app.log.error(error);
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+    return reply.redirect(`${frontendUrl}/payments?status=failed`);
+  }
+};
+
+export const sslczCancelController = async (
+  app: FastifyInstance,
+  request: FastifyRequest<{ Body: SslczCallbackPayload }>,
+  reply: FastifyReply
+) => {
+  try {
+    const redirectUrl = await handleSslczFailOrCancel(
+      app,
+      request.body?.tran_id,
+      "CANCELLED"
+    );
+    return reply.redirect(redirectUrl);
+  } catch (error) {
+    app.log.error(error);
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+    return reply.redirect(`${frontendUrl}/payments?status=cancelled`);
+  }
+};
+
+export const sslczIpnController = async (
+  app: FastifyInstance,
+  request: FastifyRequest<{ Body: SslczCallbackPayload }>,
+  reply: FastifyReply
+) => {
+  try {
+    const payload = request.body || {};
+    if (payload.status === "VALID" && payload.val_id) {
+      await handleSslczSuccess(app, payload);
+    } else if (payload.status === "FAILED") {
+      await handleSslczFailOrCancel(app, payload.tran_id, "FAILED");
+    } else if (payload.status === "CANCELLED") {
+      await handleSslczFailOrCancel(app, payload.tran_id, "CANCELLED");
     }
+    return reply.status(200).send({ success: true, message: "IPN processed" });
+  } catch (error) {
     app.log.error(error);
     return reply.status(500).send({
       success: false,
-      message: "Internal server error",
+      message: "IPN processing error",
       error: { code: "INTERNAL_SERVER_ERROR" },
     });
   }
