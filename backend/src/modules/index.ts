@@ -1,4 +1,6 @@
+
 import type { FastifyInstance } from "fastify";
+
 import playerProfilesRoutes from "./player-profiles/player-profiles.routes.js";
 import authRoutes from "./auth/auth.routes.js";
 import gamesRoutes from "./games/games.routes.js";
@@ -11,6 +13,7 @@ import teamsRoutes from "./teams/teams.routes.js";
 import fixturesRoutes from "./fixtures/fixtures.routes.js";
 import mapsRoutes from "./maps/maps.routes.js";
 import paymentsRoutes from "./payments/payments.routes.js";
+import gamePaymentsRoutes from "./game-payments/game-payments.routes.js";
 
 const registerModules = async (app: FastifyInstance) => {
 
@@ -18,10 +21,12 @@ const registerModules = async (app: FastifyInstance) => {
     await app.register(authRoutes, {
         prefix: "/api/v1/auth"
     });
+
     // Player Profiles API
     await app.register(playerProfilesRoutes, {
         prefix: "/api/v1/player-profiles"
     });
+
     // Games API
     await app.register(gamesRoutes, {
         prefix: "/games"
@@ -67,14 +72,19 @@ const registerModules = async (app: FastifyInstance) => {
         prefix: "/api/v1/tournaments"
     });
 
-    //payments api
+    // Existing Turf Booking Payments API
     await app.register(paymentsRoutes, {
-        prefix: "/api/v1/payments",
+        prefix: "/api/v1/payments"
     });
 
-    //maps api
+    // Game Participation Payments API
+    await app.register(gamePaymentsRoutes, {
+        prefix: "/api/v1/game-payments"
+    });
+
+    // Maps API
     await app.register(mapsRoutes, {
-        prefix: "/api/v1/maps",
+        prefix: "/api/v1/maps"
     });
 };
 

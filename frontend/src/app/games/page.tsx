@@ -236,7 +236,8 @@ export default function GamesPage() {
     }, [activeTab, user]);
 
     // Join a game
-    async function handleJoin(gameId: string) {
+    // Join a game through payment checkout
+    function handleJoin(gameId: string) {
         if (authLoading) return;
 
         if (!user) {
@@ -245,36 +246,10 @@ export default function GamesPage() {
             return;
         }
 
-        try {
-            const data = await authSend<{
-                message: string;
-                joinedPlayers: number;
-                maxPlayers: number;
-                price: number;
-            }>("/games/join", { gameId });
+        router.push(
+            `/game-payment?gameId=${encodeURIComponent(gameId)}`
+        );
 
-            setGames((currentGames) =>
-                currentGames.map((game) =>
-                    game.id === gameId
-                        ? {
-                            ...game,
-                            joinedPlayers: data.joinedPlayers,
-                            price: data.price,
-                        }
-                        : game
-                )
-            );
-
-            alert(data.message);
-        } catch (err) {
-            console.error(err);
-            alert(
-                err instanceof Error
-                    ? err.message
-                    : "Could not join the game. Please try again."
-            );
-        }
-    }
 
     // Open invitation modal and load my upcoming games
     async function handleOpenInvite(playerId: string) {

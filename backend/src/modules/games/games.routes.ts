@@ -8,7 +8,8 @@ import {
     getMyHostedGamesController,
     sendGameInvitationController,
     getReceivedGameInvitationsController,
-    respondToGameInvitationController
+    respondToGameInvitationController,
+    getMyJoinedGamesController
 } from "./games.controller.js";
 
 const gamesRoutes = async (app: FastifyInstance) => {
@@ -143,6 +144,21 @@ const gamesRoutes = async (app: FastifyInstance) => {
         }
     }, async (request, reply) => {
         return respondToGameInvitationController(app, request, reply);
+    });
+
+    // Get games joined by the current user (login required)
+    app.get("/my-joined-games", {
+        preHandler: async (request, reply) => {
+            try {
+                await request.jwtVerify();
+            } catch {
+                return reply.status(401).send({
+                    error: "You must be logged in to view your joined games"
+                });
+            }
+        }
+    }, async (request, reply) => {
+        return getMyJoinedGamesController(app, request, reply);
     });
 
 };
