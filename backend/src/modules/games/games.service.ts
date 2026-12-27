@@ -109,7 +109,7 @@ export const createGame = async (
         dateTime: game.startsAt.toISOString(),
         endsAt: game.endsAt.toISOString(),
         level: game.skillLevel,
-        price: Math.ceil(game.totalPrice / participantCount)
+        price: Math.ceil(game.totalPrice / game.maxPlayers)
     };
 };
 
@@ -191,9 +191,7 @@ export const getAllGames = async (
             dateTime: game.startsAt.toISOString(),
             endsAt: game.endsAt.toISOString(),
             level: game.skillLevel,
-            price: game._count.participants > 0
-                ? Math.ceil(game.totalPrice / game._count.participants)
-                : game.totalPrice
+            price: Math.ceil(game.totalPrice / game.maxPlayers)
         })),
         pagination: {
             page,
@@ -204,75 +202,14 @@ export const getAllGames = async (
     };
 };
 
-// Join an existing game
+// Direct joining is disabled.
+// Players must complete payment through Game Payments.
 export const joinGame = async (
-    app: FastifyInstance,
-    gameId: string,
-    userId: string
+    _app: FastifyInstance,
+    _gameId: string,
+    _userId: string
 ) => {
-    const game = await app.prisma.game.findUnique({
-        where: { id: gameId },
-        include: {
-            _count: {
-                select: {
-                    participants: true
-                }
-            }
-        }
-    });
-
-    if (!game) {
-        throw new Error("GAME_NOT_FOUND");
-    }
-
-    if (game._count.participants >= game.maxPlayers) {
-        throw new Error("GAME_FULL");
-    }
-
-    const existingParticipant =
-        await app.prisma.gameParticipant.findUnique({
-            where: {
-                gameId_userId: {
-                    gameId,
-                    userId
-                }
-            }
-        });
-
-    if (existingParticipant) {
-        throw new Error("ALREADY_JOINED");
-    }
-
-    await app.prisma.gameParticipant.create({
-        data: {
-            gameId,
-            userId
-        }
-    });
-
-    const updatedGame = await app.prisma.game.findUnique({
-        where: { id: gameId },
-        include: {
-            _count: {
-                select: {
-                    participants: true
-                }
-            }
-        }
-    });
-
-    if (!updatedGame) {
-        throw new Error("GAME_UPDATE_FAILED");
-    }
-
-    return {
-        message: "Successfully joined the game",
-        joinedPlayers: updatedGame._count.participants,
-        maxPlayers: updatedGame.maxPlayers,
-        price: Math.ceil(
-            updatedGame.totalPrice / updatedGame._count.participants
-        )
-    };
+    throw new Error("PAYMENT_REQUIRED");
 };
 
 // Get my upcoming games for player invitations
@@ -453,17 +390,6 @@ export const respondToGameInvitation = async (
     const invitation = await app.prisma.gameInvitation.findUnique({
         where: {
             id: invitationId
-        },
-        include: {
-            game: {
-                include: {
-                    _count: {
-                        select: {
-                            participants: true
-                        }
-                    }
-                }
-            }
         }
     });
 
@@ -479,39 +405,71 @@ export const respondToGameInvitation = async (
         throw new Error("INVITATION_ALREADY_RESPONDED");
     }
 
+    // Acceptance requires successful game payment.
     if (status === "ACCEPTED") {
-        if (invitation.game.startsAt <= new Date()) {
-            throw new Error("GAME_ALREADY_STARTED");
-        }
-
-        if (
-            invitation.game._count.participants >=
-            invitation.game.maxPlayers
-        ) {
-            throw new Error("GAME_FULL");
-        }
-
-        const existingParticipant =
-            await app.prisma.gameParticipant.findUnique({
-                where: {
-                    gameId_userId: {
-                        gameId: invitation.gameId,
-                        userId
-                    }
-                }
-            });
-
-        if (existingParticipant) {
-            throw new Error("ALREADY_JOINED");
-        }
+        throw new Error("PAYMENT_REQUIRED");
     }
 
+    // Rejection does not require payment.
     return app.prisma.gameInvitation.update({
         where: {
             id: invitationId
         },
         data: {
-            status
+            status: "REJECTED"
         }
+    });
+};
+
+// Get games joined by the current user
+export const getMyJoinedGames = async (
+    app: FastifyInstance,
+    userId: string
+) => {
+    const participations = await app.prisma.gameParticipant.findMany({
+        where: {
+            userId
+        },
+        include: {
+            game: {
+                include: {
+                    host: {
+                        select: {
+                            id: true,
+                            name: true,
+                            image: true
+                        }
+                    },
+                    _count: {
+                        select: {
+                            participants: true
+                        }
+                    }
+                }
+            }
+        },
+        orderBy: {
+            joinedAt: "desc"
+        }
+    });
+
+    return participations.map((participation) => {
+        const game = participation.game;
+        const joinedPlayers = game._count.participants;
+
+        return {
+            id: game.id,
+            sport: game.sport,
+            location: game.location,
+            startsAt: game.startsAt.toISOString(),
+            endsAt: game.endsAt.toISOString(),
+            skillLevel: game.skillLevel,
+            maxPlayers: game.maxPlayers,
+            joinedPlayers,
+            hostName: game.host.name,
+            hostImage: game.host.image,
+            price: Math.ceil(game.totalPrice / game.maxPlayers),
+            joinedAt: participation.joinedAt.toISOString()
+        };
     });
 };

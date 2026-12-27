@@ -22,6 +22,7 @@ model User {
   teamMembers        TeamMember[]
   hostedGames        Game[]
   gameParticipations GameParticipant[]
+  gamePayments       GamePayment[]
 
   // ADDED
   // Tournament relationships
@@ -128,7 +129,7 @@ model Game {
   host         User              @relation(fields: [hostId], references: [id])
   participants GameParticipant[]
   invitations  GameInvitation[]
-
+  gamePayments GamePayment[]
   @@index([hostId])
   @@map("games")
 }
@@ -312,7 +313,7 @@ model GameInvitation {
   status     String   @default("PENDING")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
-
+  gamePayments GamePayment[]
   game     Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
   sender   User @relation("SentGameInvitations", fields: [senderId], references: [id], onDelete: Cascade)
   receiver User @relation("ReceivedGameInvitations", fields: [receiverId], references: [id], onDelete: Cascade)
@@ -321,4 +322,32 @@ model GameInvitation {
   @@index([senderId])
   @@index([receiverId, status])
   @@map("game_invitations")
+}
+
+model GamePayment {
+  id            String        @id @default(cuid())
+  transactionId String        @unique
+  gameId        String
+  userId        String
+  invitationId  String?
+  provider      String        @default("TURFON_SANDBOX")
+  method        PaymentMethod
+  amount        Float
+  currency      String        @default("BDT")
+  status        PaymentStatus @default(PENDING)
+  gatewayRef    String?
+  signature     String
+  expiresAt     DateTime
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  game       Game           @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invitation GameInvitation? @relation(fields: [invitationId], references: [id], onDelete: SetNull)
+
+  @@index([gameId, status, expiresAt])
+  @@index([userId, status])
+  @@index([invitationId])
+  @@map("game_payments")
 }

@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { authGet, authPut, authUpload } from "@/lib/api";
 
 const ageRanges = ["16-20", "21-25", "26-30", "31-35", "36+"];
-const sports = ["Football", "Futsal", "Badminton", "Tennis", "Box Cricket"];
+const sports = ["Football", "Futsal"];
 const positions = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
 const skillLevels = ["Beginner", "Intermediate", "Advanced"];
 

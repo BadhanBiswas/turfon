@@ -30,7 +30,7 @@ async function request<T>(
 
     const body = await res.json();
 
-        if (!res.ok) {
+    if (!res.ok) {
         const e = body?.error;
         throw new Error(
             (typeof e === "string" ? e : e?.message) ||
@@ -96,6 +96,20 @@ export const authPut = <T,>(
         path,
         {
             method: "PUT",
+            body: JSON.stringify(payload),
+        },
+        false
+    );
+
+// PATCH requests using JWT authentication
+export const authPatch = <T,>(
+    path: string,
+    payload: unknown
+) =>
+    request<T>(
+        path,
+        {
+            method: "PATCH",
             body: JSON.stringify(payload),
         },
         false

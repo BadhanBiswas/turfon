@@ -12,7 +12,8 @@ import {
     getMyHostedGames,
     sendGameInvitation,
     getReceivedGameInvitations,
-    respondToGameInvitation
+    respondToGameInvitation,
+    getMyJoinedGames
 } from "./games.service.js";
 
 type GameFilters = {
@@ -138,7 +139,11 @@ export const joinGameController = async (
                     error: "This game is already full"
                 });
             }
-
+            if (error.message === "PAYMENT_REQUIRED") {
+                return reply.status(409).send({
+                    error: "Please complete payment before joining this game"
+                });
+            }
             if (error.message === "ALREADY_JOINED") {
                 return reply.status(409).send({
                     error: "You have already joined this game"
@@ -219,6 +224,10 @@ export const sendGameInvitationController = async (
                 INVALID_INVITATION: {
                     status: 400,
                     message: "Invalid invitation details"
+                },
+                PAYMENT_REQUIRED: {
+                    status: 409,
+                    message: "Please complete payment before accepting this invitation"
                 },
                 CANNOT_INVITE_SELF: {
                     status: 400,
@@ -389,6 +398,32 @@ export const respondToGameInvitationController = async (
         return reply.status(500).send({
             success: false,
             error: "Failed to respond to invitation"
+        });
+    }
+};
+
+// GET /games/my-joined-games
+export const getMyJoinedGamesController = async (
+    app: FastifyInstance,
+    request: FastifyRequest,
+    reply: FastifyReply
+) => {
+    try {
+        const games = await getMyJoinedGames(
+            app,
+            request.user.id
+        );
+
+        return reply.send({
+            success: true,
+            games
+        });
+    } catch (error) {
+        app.log.error(error, "Error fetching joined games");
+
+        return reply.status(500).send({
+            success: false,
+            error: "Failed to fetch your joined games"
         });
     }
 };

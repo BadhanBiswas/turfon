@@ -1,6 +1,6 @@
 
 "use client";
-
+import AIAssistedPlayerFinder from "@/features/games/components/AIAssistedPlayerFinder";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -81,7 +81,9 @@ export default function GamesPage() {
     const [players, setPlayers] = useState<PlayerProfile[]>([]);
     const [playersLoading, setPlayersLoading] = useState(false);
     const [playersError, setPlayersError] = useState("");
+    const [aiPlayers, setAiPlayers] = useState<PlayerProfile[] | null>(null);
 
+    const displayedPlayers = aiPlayers ?? players;
     const [hostedGames, setHostedGames] = useState<HostedGame[]>([]);
     const [hostedGamesLoading, setHostedGamesLoading] = useState(false);
 
@@ -236,7 +238,8 @@ export default function GamesPage() {
     }, [activeTab, user]);
 
     // Join a game
-    async function handleJoin(gameId: string) {
+    // Join a game through payment checkout
+    function handleJoin(gameId: string) {
         if (authLoading) return;
 
         if (!user) {
@@ -245,37 +248,11 @@ export default function GamesPage() {
             return;
         }
 
-        try {
-            const data = await authSend<{
-                message: string;
-                joinedPlayers: number;
-                maxPlayers: number;
-                price: number;
-            }>("/games/join", { gameId });
+        router.push(
+            `/game-payment?gameId=${encodeURIComponent(gameId)}`
+        );
 
-            setGames((currentGames) =>
-                currentGames.map((game) =>
-                    game.id === gameId
-                        ? {
-                            ...game,
-                            joinedPlayers: data.joinedPlayers,
-                            price: data.price,
-                        }
-                        : game
-                )
-            );
-
-            alert(data.message);
-        } catch (err) {
-            console.error(err);
-            alert(
-                err instanceof Error
-                    ? err.message
-                    : "Could not join the game. Please try again."
-            );
-        }
     }
-
     // Open invitation modal and load my upcoming games
     async function handleOpenInvite(playerId: string) {
         if (authLoading) return;
@@ -624,13 +601,15 @@ export default function GamesPage() {
                         <p className="py-12 text-center text-red-500">
                             {playersError}
                         </p>
-                    ) : players.length === 0 ? (
+                    ) : displayedPlayers.length === 0 ? (
                         <p className="py-12 text-center text-gray-500">
-                            No published player profiles yet.
+                            {aiPlayers !== null
+                                ? "No players matched your AI search. Try another description."
+                                : "No published player profiles yet."}
                         </p>
                     ) : (
                         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                            {players.map((player) => (
+                            {displayedPlayers.map((player) => (
                                 <PlayerCard
                                     key={player.id}
                                     id={player.user.id}
@@ -648,7 +627,18 @@ export default function GamesPage() {
                     )}
                 </div>
             )}
+            {/* AI Assisted Player Finder */}
+            {activeTab === "players" && user && (
+                <>
+                    {/* Prevent the floating dock from covering player cards */}
+                    <div className="h-40" aria-hidden="true" />
 
+                    <AIAssistedPlayerFinder
+                        onResults={setAiPlayers}
+                        onClear={() => setAiPlayers(null)}
+                    />
+                </>
+            )}
             {/* Invitation modal */}
             {inviteModalOpen && selectedPlayer && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
