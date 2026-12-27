@@ -1,6 +1,6 @@
 
 import type { FastifyInstance } from "fastify";
-
+import aiPlayerFinderRoutes from "./ai-player-finder/ai-player-finder.routes.js";
 import playerProfilesRoutes from "./player-profiles/player-profiles.routes.js";
 import authRoutes from "./auth/auth.routes.js";
 import gamesRoutes from "./games/games.routes.js";
@@ -81,7 +81,10 @@ const registerModules = async (app: FastifyInstance) => {
     await app.register(gamePaymentsRoutes, {
         prefix: "/api/v1/game-payments"
     });
-
+    // AI Assisted Player Finder API
+    await app.register(aiPlayerFinderRoutes, {
+        prefix: "/api/v1/ai-player-finder"
+    });
     // Maps API
     await app.register(mapsRoutes, {
         prefix: "/api/v1/maps"
