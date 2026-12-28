@@ -18,6 +18,7 @@ export type Tournament = {
   entryFee: number;
   approvedTeams: number;
   status: RegistrationStatus;
+  organizerId: string | null;
 };
 
 const toDay = (d: Date) => d.toISOString().slice(0, 10);

@@ -8,6 +8,7 @@ import { resolve } from "node:path";
 
 import prismaPlugin from "./plugins/prisma.js";
 import registerModules from "./modules/index.js";
+import { env } from "./config/env.js";
 
 dotenv.config({
     path: resolve(process.cwd(), "../.env")
@@ -30,7 +31,7 @@ const start = async () => {
 
         // Allow requests from the Next.js frontend
         await app.register(cors, {
-            origin: "http://localhost:3000",
+            origin: env.frontendOrigin,
             credentials: true,
             methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "OPTIONS"]
         });
@@ -59,7 +60,7 @@ const start = async () => {
         // Register application modules
         await registerModules(app);
 
-        await app.listen({ port: 5000, host: "0.0.0.0" });
+        await app.listen({ port: env.port, host: "0.0.0.0" });
 
         console.log("Turfon backend running on port 5000");
     } catch (err) {

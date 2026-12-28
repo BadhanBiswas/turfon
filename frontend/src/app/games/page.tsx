@@ -681,7 +681,7 @@ export default function GamesPage() {
                         ) : hostedGames.length === 0 && !inviteError ? (
                             <div className="rounded-xl bg-gray-50 p-5 text-center">
                                 <p className="mb-4 text-sm text-gray-600">
-                                    You don't have any upcoming hosted games with available spaces.
+                                    You don&apos;t have any upcoming hosted games with available spaces.
                                 </p>
 
                                 <Link

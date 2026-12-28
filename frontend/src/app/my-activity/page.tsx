@@ -482,7 +482,7 @@ export default function MyActivityPage() {
                 <section>
                     <div className="mb-6">
                         <h2 className="text-xl font-bold text-gray-900">
-                            Games I've Joined
+                            Games I&apos;ve Joined
                         </h2>
                     </div>
 
@@ -497,7 +497,7 @@ export default function MyActivityPage() {
                     ) : joinedGames.length === 0 ? (
                         <div className="rounded-2xl border border-gray-200 bg-white py-16 text-center">
                             <h3 className="text-lg font-semibold text-gray-800">
-                                You haven't joined any games yet
+                                You haven&apos;t joined any games yet
                             </h3>
 
                             <p className="mt-2 text-sm text-gray-500">
